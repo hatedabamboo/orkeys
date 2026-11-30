@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.8.0 (2026-11-30)
+
+- (feat) Provider type `gemini` for the Gemini API (Google AI Studio) keys of one Google Cloud project. Set the
+  option `project`. Google has no per-key limit, spend, expiry or disabled flag: `budget` is only a metric,
+  `disabled` and `scopes` are not allowed, and orkeys rotates keys at `ttl` itself. A manifest `name` has at most 54
+  characters. orkeys creates, rotates and deletes the keys, and restricts each key to
+  `generativelanguage.googleapis.com`. It does not list or delete keys of other APIs in the project. A deleted key
+  stays at Google for 30 days. The option `service_account` binds new keys to a service account. orkeys reads the
+  last use of each key from Cloud Monitoring, for `hygiene` and for the old-key check at rotation [2f2a5f3](https://github.com/hatedabamboo/orkeys/commit/2f2a5f3aabcf449d173fe4fab6b41a40d6a092fe)
+- (feat) `gemini` credentials: the management key is a service account key file (JSON). Without a management key,
+  orkeys uses Google Application Default Credentials (Workload Identity Federation, gcloud, the metadata server). The
+  credentials need `roles/serviceusage.apiKeysAdmin` and `roles/monitoring.viewer`. Without the second role, `list`
+  fails [2f2a5f3](https://github.com/hatedabamboo/orkeys/commit/2f2a5f3aabcf449d173fe4fab6b41a40d6a092fe)
+
 ## v0.7.1 (2026-11-24)
 
 - (change) `rotate` no longer fails a rotation at the first use of the old key after the switch. It records a new
