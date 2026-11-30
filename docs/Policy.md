@@ -4,10 +4,10 @@
 | `secrets` | `vault` | Secrets store: `vault` or `aws` (Secrets Manager) |
 | `providers[]` | | Provider accounts. A list of `{name, kind, ...}`, or a map from name to config. See [Providers](Policy#providers) |
 | `providers[].name` | | Name used in manifests (`provider:`), kinds, state and metrics. Matches `^[a-z][a-z0-9-]*$` |
-| `providers[].kind` | the name | Provider type: `openrouter`, `deepinfra`, `openai`, `fal`, `elevenlabs` or `void` (no API, see [Keys without an API](Keys-Without-an-API)) |
+| `providers[].kind` | the name | Provider type: `openrouter`, `deepinfra`, `openai`, `fal`, `elevenlabs`, `gemini` or `void` (no API, see [Keys without an API](Keys-Without-an-API)) |
 | `providers[].management_key` | | Secret path with field `key` (and optional `self_id`, `workspace`, `base_url`, and the provider options). Optional if `ORKEYS_<NAME>_KEY` is set |
-| `providers[].workspace`, `base_url` | | OpenRouter workspace, OpenAI project ID or ElevenLabs service account; API base URL |
-| `providers[].options` | | Settings of the provider. All types: `report_unmanaged`, `ignore_disabled`, `ignore_unmanaged` (see [Keys without a manifest](Keys-Without-a-Manifest)) and `track_only` (see [Tracking a key](Tracking-a-Key)). `openai`: `project` (the project ID, required here or in `workspace`). `elevenlabs`: `service_account` (required here or in `workspace`) and `usd_per_credit` (required), see [ElevenLabs](ElevenLabs). `void`: `console` (the vendor page for keys; events show it). Unknown options are errors |
+| `providers[].workspace`, `base_url` | | OpenRouter workspace, OpenAI project ID, ElevenLabs service account or Google Cloud project of Gemini; API base URL |
+| `providers[].options` | | Settings of the provider. All types: `report_unmanaged`, `ignore_disabled`, `ignore_unmanaged` (see [Keys without a manifest](Keys-Without-a-Manifest)) and `track_only` (see [Tracking a key](Tracking-a-Key)). `openai`: `project` (the project ID, required here or in `workspace`). `elevenlabs`: `service_account` (required here or in `workspace`) and `usd_per_credit` (required), see [ElevenLabs](ElevenLabs). `gemini`: `project` (the Google Cloud project, required here or in `workspace`) and `service_account` (binds new keys to it), see [Gemini](Gemini). `void`: `console` (the vendor page for keys; events show it). Unknown options are errors |
 | `envs` | `[prod, staging, dev]` | Allowed `env` values of manifests |
 | `name_prefix` | `{env}-{team}-` | Required start of key names. `{env}` and `{team}` are replaced. `""` turns the check off |
 | `naming` | `^[a-z0-9][a-z0-9._-]*$` | Regex that every key name must match |
@@ -44,6 +44,10 @@ providers:
     options:
       service_account: sa_abc123                       # the service account that holds the keys
       usd_per_credit: "0.00018"                        # converts budgets and spend to and from credits
+  - name: gemini
+    management_key: secret/orkeys/providers/gemini     # a service account key file; omit for ADC
+    options:
+      project: acme-gemini                             # the Google Cloud project that holds the keys
 ```
 
 The map form still works. The map key is the name, and the kind defaults to it:

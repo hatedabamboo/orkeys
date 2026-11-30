@@ -23,6 +23,7 @@ Layout:
 | `internal/openai` | HTTP client for the OpenAI Admin API: project keys, service accounts, costs |
 | `internal/fal` | HTTP client for the fal.ai Platform API: keys, usage |
 | `internal/elevenlabs` | HTTP client for the API keys of an ElevenLabs service account |
+| `internal/gemini` | client for the Gemini API keys of a Google Cloud project: API Keys API, last use from Cloud Monitoring, Google credentials |
 | `internal/spend` | spend per key in the current UTC day, week and month, from daily costs (OpenAI, fal.ai) |
 | `internal/httpx` | JSON over HTTP with retries: reads on network errors, 408, 429 and 5xx; writes on 429 |
 | `internal/nullable` | request fields that are absent, null or set |

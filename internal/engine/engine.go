@@ -229,7 +229,7 @@ func (e *Engine) issue(ctx context.Context, k *manifest.Key, orig *state.State, 
 	exp := now.Add(k.TTL.Duration)
 	limit := k.Budget.Limit
 	spec := provider.Spec{
-		Name:       k.Name + "." + now.Format("20060102"),
+		Name:       provider.DatedName(k.Name, now),
 		LimitUSD:   &limit,
 		LimitReset: k.Budget.ResetOrDefault(),
 		Scopes:     k.Scopes,

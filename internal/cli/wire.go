@@ -128,6 +128,10 @@ func providerFromSecrets(ctx context.Context, sec secrets.Store, name string, cf
 		return provider.New(kind, pc)
 	}
 	if cfg.ManagementKey == "" {
+		if info.KeyOptional {
+			slog.DebugContext(ctx, "provider has no management key; it uses credentials from the environment", "provider", name, "kind", kind)
+			return provider.New(kind, pc)
+		}
 		return nil, fmt.Errorf("%s: set %s or providers.%s.management_key", name, envKey, name)
 	}
 	slog.DebugContext(ctx, "provider management key from secrets store", "provider", name, "kind", kind, "path", cfg.ManagementKey)
@@ -151,7 +155,7 @@ func providerFromSecrets(ctx context.Context, sec secrets.Store, name string, cf
 			pc.Options[opt] = v
 		}
 	}
-	if pc.Key == "" {
+	if pc.Key == "" && !info.KeyOptional {
 		return nil, fmt.Errorf("%s: field \"key\" is empty in %s (or set %s)", name, cfg.ManagementKey, envKey)
 	}
 	return provider.New(kind, pc)

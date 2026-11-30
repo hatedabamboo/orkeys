@@ -8,6 +8,7 @@
 - [OpenAI](OpenAI)
 - [fal.ai](fal-ai)
 - [ElevenLabs](ElevenLabs)
+- [Gemini](Gemini)
 - [Output and logs](Output-and-Logs)
 
 **Inventory mode**

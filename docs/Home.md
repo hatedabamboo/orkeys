@@ -1,11 +1,13 @@
-`orkeys` manages LLM provider API keys: OpenRouter, DeepInfra, OpenAI, fal.ai and ElevenLabs. The
+`orkeys` manages LLM provider API keys: OpenRouter, DeepInfra, OpenAI, fal.ai, ElevenLabs and
+Gemini (Google AI Studio). The
 [README](https://github.com/hatedabamboo/orkeys#readme) has the install steps and a quick start. These pages are the
 full reference.
 
 ## Providers
 
 - [Provider support](Provider-Support): what each provider can do in provider commands and in inventory mode
-- [OpenRouter](OpenRouter), [DeepInfra](DeepInfra), [OpenAI](OpenAI), [fal.ai](fal-ai), [ElevenLabs](ElevenLabs):
+- [OpenRouter](OpenRouter), [DeepInfra](DeepInfra), [OpenAI](OpenAI), [fal.ai](fal-ai), [ElevenLabs](ElevenLabs),
+  [Gemini](Gemini):
   credentials, commands and API limits
 - [Output and logs](Output-and-Logs): output formats, value formats, retries, debug logs, shell completion
 

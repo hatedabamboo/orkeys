@@ -56,7 +56,7 @@ func (a *app) inventoryProvider(ctx context.Context, name string) (provider.Prov
 		return nil, fmt.Errorf("provider %q is not in policy.yaml providers", name)
 	}
 	var sec secrets.Store
-	if strings.TrimSpace(os.Getenv(providerEnv(name, "KEY"))) == "" {
+	if strings.TrimSpace(os.Getenv(providerEnv(name, "KEY"))) == "" && cfg.ManagementKey != "" {
 		var f backend.Factory
 		if sec, err = f.Secrets(ctx, inv.Policy.Secrets); err != nil {
 			return nil, err

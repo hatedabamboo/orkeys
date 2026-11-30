@@ -200,6 +200,12 @@ func (inv *Inventory) Validate() []Problem {
 			if info.Caps.MaxExpiry > 0 && k.TTL.Duration > info.Caps.MaxExpiry {
 				add(p, "ttl: more than %s, the longest expiry of %s keys", values.Days(info.Caps.MaxExpiry), k.Provider)
 			}
+			// orkeys names a new provider key name.YYYYMMDD.
+			if n := utf8.RuneCountInString(k.Name); info.Caps.MaxName > 0 && !k.TrackOnly() && !info.Caps.ByHand() &&
+				n+provider.DatedNameSuffixLen > info.Caps.MaxName {
+				add(p, "name: %d characters; %s key names have at most %d, so the manifest name can have at most %d",
+					n, k.Provider, info.Caps.MaxName, info.Caps.MaxName-provider.DatedNameSuffixLen)
+			}
 		}
 
 		if k.Import != nil {
