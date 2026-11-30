@@ -28,7 +28,7 @@ providers:
       report_unmanaged: false                # other teams make keys in this project
 ```
 
-The key ID is the OpenRouter key `hash`, the DeepInfra token ID, the OpenAI key ID, the fal.ai `key_id` or the ElevenLabs `key_id`. `orkeys keys -p <provider> list`
+The key ID is the OpenRouter key `hash`, the DeepInfra token ID, the OpenAI key ID, the fal.ai `key_id`, the ElevenLabs `key_id` or the last part of the Gemini key `name`. `orkeys keys -p <provider> list`
 and the `plan` output show it. A disabled key is an OpenRouter key with the disabled flag, a DeepInfra key with a
 limit of 0, an OpenAI key with inactive project access, or an ElevenLabs key with `is_disabled`.
 

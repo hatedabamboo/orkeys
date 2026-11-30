@@ -12,9 +12,10 @@
    the new secret. `github` consumers get the new key written to their GitHub Actions secrets, and orkeys starts their `workflows`.
 3. 15 minutes after the switch, a `rotate` run records the old key's usage (total usage on OpenRouter, spend this
    month on DeepInfra, OpenAI and fal.ai, spend in the billing period on ElevenLabs). OpenAI reports spend with a delay, so use a `revoke_grace` of at least 24h
-   for OpenAI keys. fal.ai does not document the delay of its usage estimate: use at least 24h for fal.ai keys too.
+   for OpenAI keys. Gemini has no spend per key: orkeys checks the last use from Cloud Monitoring. fal.ai does not document the delay of its usage estimate: use at least 24h for fal.ai keys too.
    After `revoke_grace` (24h), `rotate` compares it again. If the usage did not grow, orkeys revokes the old key. For
-   OpenAI keys a last use after the switch also counts as a use, because OpenAI reports it without delay.
+   OpenAI and Gemini keys a last use after the switch also counts as a use. OpenAI reports it without delay; Cloud
+   Monitoring reports it about 4 minutes after the request, at most 5 minutes late.
    If the usage grew, orkeys does not revoke the old key yet. It sends `old_key_recheck`, records the usage as a new
    baseline and waits `recheck_grace` (24h). A consumer that missed the switch (a job that started before it, a late
    reload) stops in this time. After `recheck_grace`, `rotate` compares again. No new use: orkeys revokes the old key
@@ -26,5 +27,5 @@
    active until then. `--retry` syncs the consumers again and starts a new wait: the usage check of step 3 records a
    new baseline. Only spend after the retry counts. The first use after the retry starts a new `recheck_grace` wait.
 
-OpenRouter, OpenAI and ElevenLabs keys also get a native expiry at `ttl`. DeepInfra keys have none; orkeys revokes them itself.
+OpenRouter, OpenAI and ElevenLabs keys also get a native expiry at `ttl`. DeepInfra and Gemini keys have none; orkeys revokes them itself.
 A fal.ai key has the expiry that the person set at fal.ai, if any.

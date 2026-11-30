@@ -4,9 +4,13 @@ no disabled flag: orkeys creates, rotates and deletes OpenAI keys, and tracks th
 [OpenAI](OpenAI)). The fal.ai API cannot create keys, and fal.ai has no per-key limit and no disabled flag: a person
 makes each fal.ai key, and orkeys delivers, tracks and revokes it (see [fal.ai](fal-ai)). ElevenLabs has full support
 for the keys of one service account. Its limits are in credits: orkeys converts them with a price per credit, and the
-limit period is the billing period of the workspace (see [ElevenLabs](ElevenLabs)).
+limit period is the billing period of the workspace (see [ElevenLabs](ElevenLabs)). Gemini (Google AI Studio) keys
+are API keys of a Google Cloud project: orkeys creates, rotates and deletes them. Google has no per-key limit, no
+per-key spend, no expiry and no disabled flag. orkeys reads the last use from Cloud Monitoring (see [Gemini](Gemini)).
 
 ## Support in provider commands
+
+Gemini has no provider command. Use `orkeys keys -p <provider>`.
 
 | Feature | OpenRouter (`or`) | DeepInfra (`di`) | OpenAI (`oa`) | fal.ai (`fal`) | ElevenLabs (`el`) |
 |---|---|---|---|---|---|
@@ -28,27 +32,27 @@ limit period is the billing period of the workspace (see [ElevenLabs](ElevenLabs
 
 ## Support in inventory mode
 
-| Feature | OpenRouter | DeepInfra | OpenAI | fal.ai | ElevenLabs |
-|---|---|---|---|---|---|
-| `validate`, `state` | yes | yes | yes | yes | yes |
-| `plan` | yes | yes | yes | yes | yes |
-| `apply`: create a key | yes | no | yes | no. A person makes the key and writes it with `orkeys put` | yes |
-| `apply`: set the limit | yes | no | no. The budget is only a metric | no. The budget is only a metric | yes. In credits: `budget.limit` / `usd_per_credit`, rounded down |
-| `apply`: `disabled: true` | yes. Sets the disabled flag | no | no. `validate` rejects it | no. `validate` rejects it | yes. Disables the key |
-| `apply`: revoke a deleted manifest | yes | no | yes | yes | yes |
-| `budget.reset` | `daily`, `weekly`, `monthly` | `monthly` only | `daily`, `weekly`, `monthly`. Only a metric | `daily`, `weekly`, `monthly`. Only a metric | `monthly` only. The billing period |
-| `scopes` field | no | yes. Used only at create | yes. Used only at create | no. A person sets the permissions at fal.ai | yes. Used only at create |
-| `rotate` | yes. The key also has a native expiry | no | yes. The key also has a native expiry. `ttl` at most 365d | by hand: reminders, then `orkeys put`. `rotate` syncs the consumers and revokes the old key | yes. The key also has a native expiry. `ttl` at most 90d |
-| `request`, `revoke` | yes | no | yes | no | yes |
-| `import`: print manifests | yes | yes | yes | yes | yes |
-| `apply`: adopt an `import` key | yes | no | yes | no. Write the key to `secret`; orkeys reads the key ID from the value | yes |
-| `apply`: track a key (`track_only: true`) | yes | yes | yes | yes | yes |
-| `hygiene`: revoke keys of people who left | yes | no | yes | no. No requested keys | yes |
-| `hygiene`: find unused keys | yes | no. DeepInfra has no last use | yes | no. fal.ai has no last use | no. ElevenLabs has no last use |
-| `exporter`: spend | yes | yes. Spend this month only | yes | yes. An estimate | yes. Billing period only, converted from credits |
-| `exporter`: hard limit | yes | yes | no. Budget only | no. Budget only | yes |
-| `exporter`: last use | yes | no | yes | no | no |
-| Old key "still in use" check at revoke | total usage | spend this month | last use (exact), spend this month | spend this month (an estimate) | spend in the billing period |
+| Feature | OpenRouter | DeepInfra | OpenAI | fal.ai | ElevenLabs | Gemini |
+|---|---|---|---|---|---|---|
+| `validate`, `state` | yes | yes | yes | yes | yes | yes |
+| `plan` | yes | yes | yes | yes | yes | yes |
+| `apply`: create a key | yes | no | yes | no. A person makes the key and writes it with `orkeys put` | yes | yes |
+| `apply`: set the limit | yes | no | no. The budget is only a metric | no. The budget is only a metric | yes. In credits: `budget.limit` / `usd_per_credit`, rounded down | no. The budget is only a metric |
+| `apply`: `disabled: true` | yes. Sets the disabled flag | no | no. `validate` rejects it | no. `validate` rejects it | yes. Disables the key | no. `validate` rejects it |
+| `apply`: revoke a deleted manifest | yes | no | yes | yes | yes | yes. Google keeps the key for 30 days |
+| `budget.reset` | `daily`, `weekly`, `monthly` | `monthly` only | `daily`, `weekly`, `monthly`. Only a metric | `daily`, `weekly`, `monthly`. Only a metric | `monthly` only. The billing period | `daily`, `weekly`, `monthly`. Only a metric |
+| `scopes` field | no | yes. Used only at create | yes. Used only at create | no. A person sets the permissions at fal.ai | yes. Used only at create | no |
+| `rotate` | yes. The key also has a native expiry | no | yes. The key also has a native expiry. `ttl` at most 365d | by hand: reminders, then `orkeys put`. `rotate` syncs the consumers and revokes the old key | yes. The key also has a native expiry. `ttl` at most 90d | yes. No native expiry: orkeys revokes the old key itself |
+| `request`, `revoke` | yes | no | yes | no | yes | yes |
+| `import`: print manifests | yes | yes | yes | yes | yes | yes |
+| `apply`: adopt an `import` key | yes | no | yes | no. Write the key to `secret`; orkeys reads the key ID from the value | yes | yes |
+| `apply`: track a key (`track_only: true`) | yes | yes | yes | yes | yes | yes |
+| `hygiene`: revoke keys of people who left | yes | no | yes | no. No requested keys | yes | yes |
+| `hygiene`: find unused keys | yes | no. DeepInfra has no last use | yes | no. fal.ai has no last use | no. ElevenLabs has no last use | yes. From Cloud Monitoring |
+| `exporter`: spend | yes | yes. Spend this month only | yes | yes. An estimate | yes. Billing period only, converted from credits | no. Google has no per-key spend |
+| `exporter`: hard limit | yes | yes | no. Budget only | no. Budget only | yes | no. Budget only |
+| `exporter`: last use | yes | no | yes | no | no | yes. From Cloud Monitoring |
+| Old key "still in use" check at revoke | total usage | spend this month | last use (exact), spend this month | spend this month (an estimate) | spend in the billing period | last use (from Cloud Monitoring, up to 5 minutes late) |
 
 A provider of type `void` has no API. orkeys tracks the expiry of its keys and delivers the values that a person
 enters. See [Keys without an API](Keys-Without-an-API).

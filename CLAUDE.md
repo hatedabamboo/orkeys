@@ -1,6 +1,7 @@
 # orkeys: instructions for agents
 
-orkeys manages LLM provider API keys (OpenRouter, DeepInfra, OpenAI, fal.ai, ElevenLabs). It has two modes:
+orkeys manages LLM provider API keys (OpenRouter, DeepInfra, OpenAI, fal.ai, ElevenLabs, Gemini). It has two
+modes:
 
 - Provider commands: `orkeys openrouter` (`or`), `orkeys deepinfra` (`di`), `orkeys openai` (`oa`), `orkeys fal` and
   `orkeys elevenlabs` (`el`) list and change keys at one provider.
@@ -28,10 +29,11 @@ in the wiki.
 | `internal/cli` | Cobra commands: `openrouter.go`, `deepinfra.go`, `openai.go`, `fal.go`, `elevenlabs.go`, `keys.go` (any provider), `inventory.go`, `put.go`, `exporter_cmd.go`. Wiring in `wire.go`, output in `render.go` and `output.go`, event webhook in `webhook.go`, log setup in `logging.go` |
 | `internal/engine` | Inventory logic: `plan.go`, `apply.go`, `rotate.go`, `request.go`, `revoke.go`, `tracked.go`, `hygiene.go`, `import.go`, `teams.go`, `consumers.go` (consumer drivers), `recover.go` (interrupted issues, secret drift), `void.go` (keys without an API, `put`), `event.go`. Test fakes in `fakes_test.go` |
 | `internal/manifest` | Load and validate `policy.yaml`, `team.yaml` and key manifests. Types in `types.go`, consumer types in `consumer.go`. Test repo in `testdata/repo` |
-| `internal/provider` | Common provider interface, optional `Limiter` and `Disabler`, and registry; OpenRouter, DeepInfra, OpenAI, fal.ai and ElevenLabs adapters, and `void` (no API). Contract tests in `conformance_test.go` |
+| `internal/provider` | Common provider interface, optional `Limiter` and `Disabler`, and registry; OpenRouter, DeepInfra, OpenAI, fal.ai, ElevenLabs and Gemini adapters, and `void` (no API). Contract tests in `conformance_test.go` |
 | `internal/provider/providertest` | Contract test that every provider adapter passes |
 | `internal/nullable` | Request fields that are absent, null or set |
 | `internal/openrouter`, `internal/deepinfra`, `internal/openai`, `internal/fal`, `internal/elevenlabs` | HTTP clients for the provider APIs |
+| `internal/gemini` | Google API Keys API and Cloud Monitoring client for Gemini keys; service account key or Application Default Credentials |
 | `internal/spend` | Spend per key in the current UTC day, week and month, from daily costs (OpenAI, fal.ai) |
 | `internal/httpx` | JSON over HTTP. Retries reads on network errors, 408, 429 and 5xx, and writes on 429. All provider clients use it |
 | `internal/state`, `internal/secrets` | State store and secrets store interfaces; state lock, schema version, heartbeats, copy of `policy.yaml` |
@@ -150,6 +152,8 @@ Ask the user for facts you cannot find: the team, the env, the provider, the lim
 - A `fal` provider cannot create keys through its API. Its keys follow the `void` flow (a person makes the key, `put`
   or `issued`), with these differences: `secret` is required, `budget` is allowed (metric only), `import` and
   `scopes` are not allowed except with `track_only: true`. orkeys revokes the old key at fal.ai after a rotation.
+- A `gemini` provider has no per-key limit, expiry or disabled flag. Its keys allow no `disabled` and no `scopes`,
+  `budget` is only a metric, and `name` has at most 54 characters. A deleted key stays at Google for 30 days.
 - `track_only: true` (on the key, or in the provider `options`) needs `import` and a monthly `budget.reset`, and
   allows no `secret`, `consumers` or `disabled`. Use it for keys that orkeys must not change, for example DeepInfra
   keys. Read the provider `options` in `policy.yaml`: a key without `track_only` uses the provider value.

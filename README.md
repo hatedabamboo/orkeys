@@ -11,7 +11,7 @@ Full documentation: [wiki](https://github.com/hatedabamboo/orkeys/wiki).
 
 ## Features
 
-- One CLI for OpenRouter, OpenAI, ElevenLabs, fal.ai and DeepInfra keys: list, create, limit, disable, delete.
+- One CLI for OpenRouter, OpenAI, ElevenLabs, fal.ai, DeepInfra and Gemini keys: list, create, limit, disable, delete.
 - Keys as code: one YAML manifest per key in a git repository. `plan` shows the changes, `apply` makes them.
 - Secrets in Vault or AWS Secrets Manager. State in Vault or S3.
 - Delivery to consumers: Kubernetes External Secrets with rollout restart, and GitHub Actions secrets.
@@ -31,6 +31,7 @@ Providers do not have the same APIs, so orkeys cannot do the same things with ea
 | ElevenLabs | yes, for one service account | yes, in credits | yes | yes | yes, from credits |
 | fal.ai | no, a person makes the key | no, metric only | no | by hand, orkeys revokes the old key | yes, an estimate |
 | DeepInfra | no, read only | read only | no | no | yes, this month |
+| Gemini (Google AI Studio) | yes, in one Google Cloud project | no, metric only | no | yes | no, last use only |
 
 Vendors without a key API: a provider of type `void`. orkeys tracks the expiry and delivers the value that a person
 enters. See [Provider support](https://github.com/hatedabamboo/orkeys/wiki/Provider-Support) for the full tables.
@@ -64,7 +65,7 @@ orkeys or delete ci -y
 ```
 
 Commands: `orkeys openrouter` (`or`), `orkeys openai` (`oa`), `orkeys elevenlabs` (`el`), `orkeys fal`,
-`orkeys deepinfra` (`di`). Each provider page in the wiki lists its variables and limits.
+`orkeys deepinfra` (`di`). Gemini keys use `orkeys keys -p <provider>`. Each provider page in the wiki lists its variables and limits.
 
 ## Quick start: inventory mode
 

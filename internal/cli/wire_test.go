@@ -148,6 +148,15 @@ func TestProviderFromSecrets(t *testing.T) {
 	if _, err := providerFromSecrets(ctx, sec, "openrouter-x", manifest.ProviderConfig{ManagementKey: "missing"}, time.Second); err == nil || !strings.Contains(err.Error(), "ORKEYS_OPENROUTER_X_KEY") {
 		t.Fatalf("env var name with dash: %v", err)
 	}
+	// A gemini provider without a management key uses Application Default Credentials. It needs no secrets store.
+	if p, err := providerFromSecrets(ctx, nil, "gemini", manifest.ProviderConfig{}, time.Second); err != nil || p.Name() != "gemini" {
+		t.Fatalf("gemini without a management key: %v", err)
+	}
+	// The management key secret can hold only options.
+	sec["mgmt/gm"] = map[string]string{"project": "p1"}
+	if _, err := providerFromSecrets(ctx, sec, "gemini", manifest.ProviderConfig{ManagementKey: "mgmt/gm"}, time.Second); err != nil {
+		t.Fatalf("gemini secret without key: %v", err)
+	}
 	// A void provider has no management key. It needs no secrets store.
 	if p, err := providerFromSecrets(ctx, nil, "tts", manifest.ProviderConfig{Kind: "void"}, time.Second); err != nil || !p.Caps().Manual {
 		t.Fatalf("void provider: %v", err)

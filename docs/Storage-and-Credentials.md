@@ -49,7 +49,8 @@ needs read access to the state only.
 | `VAULT_CLIENT_CERT`, `VAULT_CLIENT_KEY` | Vault stores | PEM client certificate and key for mTLS (for example, Vault behind Teleport app access). Set both or none |
 | `VAULT_CACERT` | Vault stores | PEM CA bundle for the Vault server, added to the system CAs |
 | `AWS_REGION`, `AWS_PROFILE`, ... | S3 and Secrets Manager | Standard AWS SDK credential chain: env vars, profile, web identity (GitHub OIDC), pod role |
-| `ORKEYS_<PROVIDER>_KEY`, `ORKEYS_<PROVIDER>_SELF_ID` | all except validate | Management key and its ID; override `management_key` |
+| `ORKEYS_<PROVIDER>_KEY`, `ORKEYS_<PROVIDER>_SELF_ID` | all except validate | Management key and its ID; override `management_key`. Gemini: a service account key file (JSON), optional (see [Gemini](Gemini)) |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Gemini providers without a management key | Application Default Credentials. Also the gcloud credentials file and the metadata server |
 | `GITHUB_TOKEN` | request, hygiene, plan | Team members from GitHub teams and org membership checks (`read:org`). Without it, `request` fails for a GitHub team, `hygiene` skips owner checks, `plan` skips team checks |
 | `ORKEYS_GITHUB_SECRETS_TOKEN` | apply, rotate | Writes GitHub Actions secrets for `github` consumers and starts their `workflows`. Default: `GITHUB_TOKEN` |
 

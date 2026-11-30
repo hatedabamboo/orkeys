@@ -27,6 +27,9 @@ type Caps struct {
 	Disable bool
 	// MaxExpiry is the longest native expiry. Zero means no limit.
 	MaxExpiry time.Duration
+	// MaxName is the longest key name at the provider, in characters. Zero means no limit. Manifest names must
+	// leave room for the suffix of DatedName.
+	MaxName int
 	// Manual: the provider has no API. A person makes and revokes keys at the vendor. orkeys tracks the expiry and
 	// delivers the value that the person enters with orkeys put. The adapter has no credentials.
 	Manual bool
@@ -133,6 +136,9 @@ type Info struct {
 	Options []string
 	// CheckScopes returns an error for scopes that orkeys must not request. Nil: all scopes are allowed.
 	CheckScopes func(scopes []string) error
+	// KeyOptional: the adapter can authenticate without a management key, from the environment (Google
+	// Application Default Credentials).
+	KeyOptional bool
 	new         func(Config) Provider
 }
 
@@ -142,6 +148,7 @@ var registry = []Info{
 	{Name: "openai", Short: "oa", Caps: openAICaps, Options: openAIOptions, new: func(c Config) Provider { return newOpenAI(c) }},
 	{Name: "fal", Short: "fal", Caps: falCaps, Options: falOptions, CheckScopes: checkFalScopes, new: func(c Config) Provider { return newFal(c) }},
 	{Name: "elevenlabs", Short: "el", Caps: elevenLabsCaps, Options: elevenLabsOptions, CheckScopes: checkElevenLabsScopes, new: func(c Config) Provider { return newElevenLabs(c) }},
+	{Name: "gemini", Short: "gm", Caps: geminiCaps, Options: geminiOptions, KeyOptional: true, new: func(c Config) Provider { return newGemini(c) }},
 	{Name: "void", Caps: voidCaps, Options: voidOptions, new: func(c Config) Provider { return newVoid(c) }},
 }
 
@@ -197,6 +204,15 @@ func checkCaps(p Provider) error {
 	}
 	return nil
 }
+
+// datedSuffix is the layout of the date that DatedName appends.
+const datedSuffix = ".20060102"
+
+// DatedNameSuffixLen is the number of characters that DatedName appends to a name.
+const DatedNameSuffixLen = len(datedSuffix)
+
+// DatedName returns the provider key name of a manifest key made at t: the name and the UTC date.
+func DatedName(name string, t time.Time) string { return name + t.UTC().Format(datedSuffix) }
 
 // cleanupTimeout bounds the delete of a half-created key after the caller's context is cancelled.
 const cleanupTimeout = 30 * time.Second

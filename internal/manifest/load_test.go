@@ -213,6 +213,27 @@ budget: {limit: 10}
 ttl: 91d
 secret: {path: kv/llm/eb}
 `, "ttl: more than 90d, the longest expiry of elevenlabs keys"},
+		"gemini name too long": {"teams/chat-core/prod-chat-core-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.yaml", `
+name: prod-chat-core-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+kind: production
+provider: gemini
+env: prod
+service: g
+description: d
+budget: {limit: 10}
+ttl: 30d
+secret: {path: kv/llm/g}
+`, "name: 55 characters; gemini key names have at most 63, so the manifest name can have at most 54"},
+		"gemini disabled": {"teams/chat-core/prod-chat-core-gd.yaml", `
+name: prod-chat-core-gd
+kind: production
+provider: gemini
+env: prod
+service: gd
+description: d
+disabled: true
+secret: {path: kv/llm/gd}
+`, "disabled: gemini keys cannot be disabled"},
 		"all scopes on elevenlabs": {"teams/chat-core/prod-chat-core-ec.yaml", `
 name: prod-chat-core-ec
 kind: production

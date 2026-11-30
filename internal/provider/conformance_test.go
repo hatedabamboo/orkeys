@@ -71,6 +71,17 @@ func TestContractElevenLabs(t *testing.T) {
 	providertest.Run(t, p)
 }
 
+func TestContractGemini(t *testing.T) {
+	srv := httptest.NewServer(&memGemini{})
+	t.Cleanup(srv.Close)
+	p, err := provider.New("gemini", provider.Config{BaseURL: srv.URL, Key: provider.GoogleServiceAccountJSON(t, srv.URL+"/token"),
+		Options: map[string]string{"project": "p1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	providertest.Run(t, p)
+}
+
 func writeJSON(w http.ResponseWriter, v any) { _ = json.NewEncoder(w).Encode(v) }
 
 func decode(r *http.Request) map[string]any {
@@ -380,5 +391,94 @@ func TestVoid(t *testing.T) {
 	}
 	if _, err := provider.AsLimiter(p); err == nil {
 		t.Fatal("void has no limiter")
+	}
+}
+
+// memGemini is the API Keys API of project p1. A create finishes at the first poll, and its response has no key
+// string, so the adapter reads it with getKeyString. Deleted keys stay for GET with a deleteTime, as at Google.
+type memGemini struct {
+	mu   sync.Mutex
+	keys []map[string]any
+	ops  map[string]map[string]any
+}
+
+func (f *memGemini) find(id string) map[string]any {
+	for _, k := range f.keys {
+		if strings.HasSuffix(k["name"].(string), "/"+id) {
+			return k
+		}
+	}
+	return nil
+}
+
+func (f *memGemini) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.URL.Path == "/token" {
+		writeJSON(w, map[string]any{"access_token": "tok", "token_type": "Bearer", "expires_in": 3600})
+		return
+	}
+	if r.Header.Get("Authorization") != "Bearer tok" {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	const base = "/v2/projects/p1/locations/global/keys"
+	id, one := strings.CutPrefix(r.URL.Path, base+"/")
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/v3/projects/p1/timeSeries":
+		writeJSON(w, map[string]any{})
+	case r.Method == http.MethodGet && r.URL.Path == base:
+		keys := []map[string]any{}
+		for _, k := range f.keys {
+			if k["deleteTime"] == nil {
+				keys = append(keys, k)
+			}
+		}
+		writeJSON(w, map[string]any{"keys": keys})
+	case r.Method == http.MethodPost && r.URL.Path == base:
+		in := decode(r)
+		kid := r.URL.Query().Get("keyId")
+		if kid == "" || f.find(kid) != nil {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		k := map[string]any{"name": "projects/1/locations/global/keys/" + kid, "uid": "uid-" + kid, "displayName": in["displayName"],
+			"createTime": time.Now().UTC().Format(time.RFC3339Nano), "restrictions": in["restrictions"]}
+		f.keys = append(f.keys, k)
+		if f.ops == nil {
+			f.ops = map[string]map[string]any{}
+		}
+		f.ops["operations/c-"+kid] = map[string]any{"name": "operations/c-" + kid, "done": true, "response": k}
+		writeJSON(w, map[string]any{"name": "operations/c-" + kid})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v2/operations/"):
+		op, ok := f.ops[strings.TrimPrefix(r.URL.Path, "/v2/")]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		writeJSON(w, op)
+	case one && r.Method == http.MethodGet && strings.HasSuffix(id, "/keyString"):
+		if f.find(strings.TrimSuffix(id, "/keyString")) == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		writeJSON(w, map[string]any{"keyString": "AIza-" + id})
+	case one && r.Method == http.MethodGet:
+		k := f.find(id)
+		if k == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		writeJSON(w, k)
+	case one && r.Method == http.MethodDelete:
+		k := f.find(id)
+		if k == nil || k["deleteTime"] != nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		k["deleteTime"] = time.Now().UTC().Format(time.RFC3339Nano)
+		writeJSON(w, map[string]any{"name": "operations/d-" + id, "done": true, "response": map[string]any{}})
+	default:
+		w.WriteHeader(http.StatusNotFound)
 	}
 }
