@@ -39,7 +39,7 @@ providers:                                    # provider accounts; manifests use
     management_key: secret/orkeys/providers/openrouter   # secret with field "key"
   - name: deepinfra
     kind: deepinfra
-    management_key: secret/orkeys/providers/deepinfra    # read only, see README
+    management_key: secret/orkeys/providers/deepinfra    # read only, see docs/DeepInfra.md
   - name: elevenlabs
     kind: void                                # no API; a person makes keys, orkeys put delivers them
     options:
