@@ -7,7 +7,9 @@ orkeys manages LLM provider API keys (OpenRouter, DeepInfra, OpenAI, fal.ai, Ele
 - Inventory mode: a git repository of YAML manifests is the source of truth. orkeys makes the providers, the secrets
   store, Kubernetes and GitHub Actions secrets match it, rotates keys and exports metrics.
 
-`README.md` is the user documentation. Read the part about your task before you change behavior.
+`README.md` is a short overview. The user documentation is in `docs/`: one file per wiki page, synced to the GitHub
+wiki on merge to `main`. Read the page about your task before you change behavior. Change the docs in `docs/`, never
+in the wiki.
 
 ## Rules
 
@@ -40,10 +42,12 @@ orkeys manages LLM provider API keys (OpenRouter, DeepInfra, OpenAI, fal.ai, Ele
 | `internal/exporter` | Prometheus exporter |
 | `internal/values` | Parse and format durations, dates, money |
 | `examples/inventory` | Example inventory repository and workflows. A test keeps it valid |
+| `docs` | User documentation. One file per wiki page. The `Wiki` workflow copies it to the GitHub wiki |
+| `CONTRIBUTING.md` | Build, code layout, how to add a provider or a consumer type, releases |
 | `VERSION` | Current version. A change to it on `main` makes the tag and the release |
 | `CHANGELOG.md` | One section per version |
 
-If you add a package or move code, update this table and the Layout table in `README.md`.
+If you add a package or move code, update this table and the Layout table in `CONTRIBUTING.md`.
 
 ## Build and check
 
@@ -61,7 +65,7 @@ Run `make check` and `make lint` before you say that a change is done. If a chec
 - Tests sit next to the code (`*_test.go`). Use the fakes in `internal/engine/fakes_test.go` and `httptest` servers.
   Tests do not use the network or real credentials.
 - A new manifest field needs: the type in `internal/manifest/types.go`, a check in `validate.go`, a test in
-  `load_test.go`, a row in the README table, and an example if it is common.
+  `load_test.go`, a row in the table in `docs/Key-Manifest.md`, and an example if it is common.
 
 ## Comments
 
@@ -75,7 +79,7 @@ Run `make check` and `make lint` before you say that a change is done. If a chec
 - In YAML examples, put the comment on the same line, after the value. Align the comments in one block to the same
   column. The comment says what the value does, not what the field is called.
 
-## Writing style (README, CHANGELOG, errors, events)
+## Writing style (README, docs, CHANGELOG, errors, events)
 
 - Use ASD-STE100 style: short sentences, subject, verb, object, active voice, one instruction per sentence.
 - Put limits and risks first, then the main point.
@@ -110,8 +114,8 @@ Run `make check` and `make lint` before you say that a change is done. If a chec
 ## Managing keys with manifests
 
 Use this part when the user asks you to add, change, move, disable or remove a key in an inventory repository. The
-inventory repository is usually a separate repository. `examples/inventory` shows its layout. `README.md`, section
-"Inventory mode", has the full field reference.
+inventory repository is usually a separate repository. `examples/inventory` shows its layout. `docs/` has the full field
+reference: `Policy.md`, `Teams.md`, `Key-Manifest.md`.
 
 ### Before you write a manifest
 
@@ -149,7 +153,7 @@ Ask the user for facts you cannot find: the team, the env, the provider, the lim
 - `track_only: true` (on the key, or in the provider `options`) needs `import` and a monthly `budget.reset`, and
   allows no `secret`, `consumers` or `disabled`. Use it for keys that orkeys must not change, for example DeepInfra
   keys. Read the provider `options` in `policy.yaml`: a key without `track_only` uses the provider value.
-- Unknown fields are errors. Do not add fields that the README does not list.
+- Unknown fields are errors. Do not add fields that `docs/` does not list.
 - Never put a key value in a manifest.
 
 Template:
