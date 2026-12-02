@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/hatedabamboo/orkeys/internal/manifest"
 	"github.com/hatedabamboo/orkeys/internal/provider"
+	"github.com/hatedabamboo/orkeys/internal/secrets"
 	"github.com/hatedabamboo/orkeys/internal/state"
 	"github.com/hatedabamboo/orkeys/internal/values"
 )
@@ -203,7 +205,7 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 		}
 
 		if c := p.Caps(); c.Manual || (c.ManualCreate && !k.TrackOnly() && (st == nil || !st.TrackOnly)) {
-			if err := e.planVoid(ctx, plan, act, lists[k.Provider]); err != nil {
+			if err := e.planVoid(ctx, plan, act, lists[k.Provider], known); err != nil {
 				return nil, nil, err
 			}
 			continue
@@ -318,6 +320,14 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 			})
 			continue
 		}
+		block, err := e.deleteBlock(ctx, st)
+		if err != nil {
+			return nil, nil, err
+		}
+		if block != "" {
+			plan.Warnings = append(plan.Warnings, st.Name+": not deleted: "+block)
+			continue
+		}
 		detail := "manifest removed; revoke " + strings.Join(shortAll(st.KnownIDs()), ", ")
 		if e.manual(st.Provider) {
 			detail = voidDeleteDetail(st)
@@ -359,6 +369,34 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 }
 
 // importTarget returns the provider key that k imports, or a warning why the import cannot run.
+// deleteBlock returns why plan must not delete the key of st: a secret field of st that another manifest key lists
+// still holds a key of st. The delete revokes that key, and the other key reads the field. A person writes a new key
+// to the field first. The check works for providers whose value gives the key ID, and for void keys.
+func (e *Engine) deleteBlock(ctx context.Context, st *state.State) (string, error) {
+	for _, r := range st.Secrets {
+		owner := e.secretOwner(r, st.Name)
+		if owner == "" {
+			continue
+		}
+		data, err := e.Secrets.Read(ctx, r.Path)
+		if errors.Is(err, secrets.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("%s: read %s: %w", st.Name, r, err)
+		}
+		if data[r.Field] == "" {
+			continue
+		}
+		id, err := e.idOf(st.Provider, st.Name, data[r.Field])
+		if err != nil || id == "" || !slices.Contains(st.KnownIDs(), id) {
+			continue
+		}
+		return fmt.Sprintf("%s holds its key %s, and key %s lists %s; write a new key there first", r, short(id), owner, r), nil
+	}
+	return "", nil
+}
+
 func importTarget(k *manifest.Key, keys []provider.Key, known map[string]string) (*provider.Key, string) {
 	cur := provider.Find(keys, k.Import.ID)
 	switch {

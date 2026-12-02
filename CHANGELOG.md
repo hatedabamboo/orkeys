@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.8.1 (2026-12-02)
+
+- (fix) `apply` and `rotate` no longer delete a secret field that another manifest key lists. Before, a `delete` of a
+  key, or the end of `revoke_grace` after a `fal` or `void` key moved its `secret`, deleted the field that a new key
+  used (#49) [1c6eee9](https://github.com/hatedabamboo/orkeys/commit/1c6eee9889853fc43439b7adf5edce3e7b35d532)
+- (fix) `plan` no longer adopts a value for a `fal` or `void` key when the key ID of the value is in the state of
+  another key. Before, a new key adopted the value of a key that the same `apply` revoked. Write a new key to `secret`,
+  then run `apply`. `orkeys put` needs a state (#49) [1c6eee9](https://github.com/hatedabamboo/orkeys/commit/1c6eee9889853fc43439b7adf5edce3e7b35d532)
+- (change) `plan` does not delete a `fal` or `void` key while a secret field that another manifest lists still holds
+  its value. Before, `apply` revoked the key that the other key read. Write a new key to the field, then `apply`
+  deletes the old key and registers the new one (#49)
+
 ## v0.8.0 (2026-11-30)
 
 - (feat) Provider type `gemini` for the Gemini API (Google AI Studio) keys of one Google Cloud project. Set the

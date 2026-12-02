@@ -150,6 +150,32 @@ func (e *Engine) stateFor(k *manifest.Key) *state.State {
 	return st
 }
 
+// secretOwner returns the name of a manifest key other than name that lists secret place r, or "". A field that
+// another key lists holds the value of that key. orkeys must not delete it when it removes or moves key name.
+func (e *Engine) secretOwner(r state.SecretRef, name string) string {
+	for _, k := range e.Inv.Keys {
+		if k.Name == name {
+			continue
+		}
+		for _, sec := range k.SecretTargets() {
+			if sec.Path == r.Path && sec.Field == r.Field {
+				return k.Name
+			}
+		}
+	}
+	return ""
+}
+
+// deleteSecretField deletes secret place r of key name. It keeps the field when another manifest key lists it.
+func (e *Engine) deleteSecretField(ctx context.Context, r state.SecretRef, name string) error {
+	if owner := e.secretOwner(r, name); owner != "" {
+		e.logf("%s: keep secret field %s: key %s uses it", name, r, owner)
+		return nil
+	}
+	e.debug(ctx, "delete secret field", "key", name, "secret", r.String())
+	return e.Secrets.DeleteField(ctx, r.Path, r.Field)
+}
+
 func copyMeta(dst, src *state.State) {
 	dst.Team, dst.Env, dst.Service = src.Team, src.Env, src.Service
 	dst.LimitUSD, dst.LimitReset = src.LimitUSD, src.LimitReset

@@ -207,6 +207,7 @@ Tell the user what `apply` will do before they merge. These changes have effects
 | New file of a `fal` key | Saves the state. Adopts the value in `secret` if fal.ai lists its key ID, else waits for a value |
 | Change `issued` of a `fal` key, or `orkeys put` | Adopts the new key. The next `rotate` syncs the consumers, and a later `rotate` revokes the old key at fal.ai after `revoke_grace` |
 | Delete the file of a `fal` key | Revokes the key at fal.ai and deletes the secret fields, the GitHub secrets and the state |
+| Delete a file, and a new file lists its `secret` | Keeps the fields that the new file lists. For a `fal` or `void` key, `plan` does not delete the old key while the field holds its value. A new `fal` key also does not register. A person writes the new key to the field first, then `apply` deletes the old key |
 
 ### After you write a manifest
 

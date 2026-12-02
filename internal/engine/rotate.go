@@ -294,8 +294,7 @@ func (e *Engine) processRevokes(ctx context.Context, st *state.State, keys []pro
 		}
 		changed = true
 		for _, r := range pr.Secrets {
-			e.debug(ctx, "delete old secret field", "key", st.Name, "secret", r.String())
-			if err := e.Secrets.DeleteField(ctx, r.Path, r.Field); err != nil {
+			if err := e.deleteSecretField(ctx, r, st.Name); err != nil {
 				e.logf("%s: remove old secret field %s: %v", st.Name, r, err)
 			}
 		}
