@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,9 +26,10 @@ func handKeyFile(name string, paths ...string) string {
 	return b.String()
 }
 
-// A new key lists the secret of a deleted key. apply must not adopt the value that the delete revokes, and the
-// delete must keep the field.
-func TestReplacedKeyKeepsSharedSecret(t *testing.T) {
+// A new key lists the secret of a deleted key, and the secret still holds the key that the delete revokes. plan
+// neither adopts the value nor deletes the old key. After a person writes a new key, apply does both and keeps the
+// field.
+func TestReplacedKeyWaitsForNewValue(t *testing.T) {
 	v, h := setupHand(t, handManifest)
 	v.apply(t)
 	h.add("k1")
@@ -44,24 +46,52 @@ func TestReplacedKeyKeepsSharedSecret(t *testing.T) {
 	v.reload(t)
 
 	p := v.plan(t)
-	if types(p) != "delete:"+handKey || !strings.Contains(strings.Join(p.Warnings, "\n"), "key k1 from the secret belongs to key "+handKey) {
+	w := strings.Join(p.Warnings, "\n")
+	if types(p) != "" ||
+		!strings.Contains(w, next+": key k1 from the secret belongs to key "+handKey+"; write a new key to the secret, then run apply") ||
+		!strings.Contains(w, handKey+": not deleted: "+handSecret+" holds its key k1, and key "+next+" lists") {
 		t.Fatalf("plan: %s %v", types(p), p.Warnings)
 	}
 	v.apply(t)
-	if h.find("k1") != nil || v.store.secrets[handSecret] == "" {
-		t.Fatalf("after delete: keys %v, secret %q", h.keys, v.store.secrets[handSecret])
+	if h.find("k1") == nil || v.store.secrets[handSecret] != "k1:s1" {
+		t.Fatalf("after blocked apply: keys %v, secret %q", h.keys, v.store.secrets[handSecret])
 	}
 
-	// The field holds the revoked value. The new key waits for a new value.
-	if p := v.plan(t); types(p) != "" || !strings.Contains(strings.Join(p.Warnings, "\n"), "key k1 from the secret is not at img") {
-		t.Fatalf("plan after delete: %s %v", types(p), p.Warnings)
-	}
 	h.add("k2")
 	if err := v.store.Put(context.Background(), "kv/llm/prod/chat-core/img", "api_key", "k2:s2", nil); err != nil {
 		t.Fatal(err)
 	}
-	if p := v.plan(t); types(p) != "register:"+next || !strings.Contains(p.Actions[0].Detail, "adopt value k2") {
+	p = v.plan(t)
+	if types(p) != "register:"+next+" delete:"+handKey || !strings.Contains(p.Actions[0].Detail, "adopt value k2") {
 		t.Fatalf("plan with a new value: %s %v", types(p), p.Warnings)
+	}
+	v.apply(t)
+	if h.find("k1") != nil || v.store.secrets[handSecret] != "k2:s2" || v.store.states[next].KeyID != "k2" {
+		t.Fatalf("after apply: keys %v, secret %q, state %+v", h.keys, v.store.secrets[handSecret], v.store.states[next])
+	}
+}
+
+// A void key has no provider ID, so only the delete guard protects the value that a new key reads.
+func TestReplacedVoidKeyNotDeleted(t *testing.T) {
+	const body = "name: %s\nkind: production\nprovider: tts\nenv: prod\ndescription: TTS.\nsecret:\n  path: kv/llm/prod/chat-core/tts\n"
+	v, _ := setupVoid(t, fmt.Sprintf(body, voidKey))
+	v.apply(t)
+	v.put(t, PutOptions{Value: "v1"})
+
+	const next = "prod-chat-core-tts2"
+	if err := os.Remove(filepath.Join(v.root, voidFile())); err != nil {
+		t.Fatal(err)
+	}
+	writeKeyFile(t, v, next, fmt.Sprintf(body, next))
+	v.reload(t)
+
+	p := v.plan(t)
+	if types(p) != "register:"+next || !strings.Contains(strings.Join(p.Warnings, "\n"), voidKey+": not deleted: "+voidSecret+" holds its key") {
+		t.Fatalf("plan: %s %v", types(p), p.Warnings)
+	}
+	v.apply(t)
+	if _, ok := v.store.states[voidKey]; !ok || v.store.secrets[voidSecret] != "v1" || v.events.Has(EventRevokeByHand, voidKey) {
+		t.Fatalf("after apply: secret %q, state %v, events %v", v.store.secrets[voidSecret], ok, v.events.Events)
 	}
 }
 
