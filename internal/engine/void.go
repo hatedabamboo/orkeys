@@ -67,15 +67,20 @@ func (e *Engine) keyID(k *manifest.Key, value string) (string, error) {
 // errNotProviderKey: the value of a key is not a key of its provider. Then orkeys has no provider ID for it.
 var errNotProviderKey = errors.New("the value is not a key of the provider")
 
-// checkValue returns a warning when the value of key k cannot become its key: it is not a key of the provider, or
-// the provider does not list it. keys is the provider list. A void provider has no list, so it checks nothing.
-func (e *Engine) checkValue(k *manifest.Key, value string, keys []provider.Key) (id, warning string, err error) {
+// checkValue returns a warning when the value of key k cannot become its key: it is not a key of the provider, the
+// state of another key holds its ID, or the provider does not list it. keys is the provider list. A void provider
+// has no list, so it does not check the list. known maps provider/ID to the name of the key whose state holds it.
+func (e *Engine) checkValue(k *manifest.Key, value string, keys []provider.Key, known map[string]string) (id, warning string, err error) {
 	id, err = e.keyID(k, value)
 	if errors.Is(err, errNotProviderKey) {
 		return "", fmt.Sprintf("%v; write the full key to the secret or run orkeys put %s", err, k.Name), nil
 	}
 	if err != nil {
 		return "", "", err
+	}
+	// The state of the other key keeps the ID. A revoke or a rotation of that key revokes this value too.
+	if owner := known[k.Provider+"/"+id]; owner != "" && owner != k.Name {
+		return id, fmt.Sprintf("key %s from the secret belongs to key %s; write a new key there or run orkeys put %s", short(id), owner, k.Name), nil
 	}
 	if !e.manual(k.Provider) && provider.Find(keys, id) == nil {
 		return id, fmt.Sprintf("key %s from the secret is not at %s; check the value, or wait until the new key shows in the list", short(id), k.Provider), nil
@@ -96,7 +101,7 @@ func waiting(st *state.State) bool { return st.KeyID == "" && len(st.Secrets) > 
 
 // planVoid plans a key that a person makes at the vendor. orkeys cannot make the key. It saves the state, moves the
 // value between secret places and syncs the push consumers. keys is the provider list (empty for void).
-func (e *Engine) planVoid(ctx context.Context, plan *Plan, act Action, keys []provider.Key) error {
+func (e *Engine) planVoid(ctx context.Context, plan *Plan, act Action, keys []provider.Key, known map[string]string) error {
 	k, st := act.Key, act.State
 	warn := func(format string, args ...any) {
 		plan.Warnings = append(plan.Warnings, k.Name+": "+fmt.Sprintf(format, args...))
@@ -109,7 +114,7 @@ func (e *Engine) planVoid(ctx context.Context, plan *Plan, act Action, keys []pr
 	want := e.stateFor(k)
 	switch {
 	case st == nil:
-		detail, warning, err := e.registerDetail(ctx, k, want, keys)
+		detail, warning, err := e.registerDetail(ctx, k, want, keys, known)
 		switch {
 		case err != nil:
 			return err
@@ -126,7 +131,7 @@ func (e *Engine) planVoid(ctx context.Context, plan *Plan, act Action, keys []pr
 		add(ActMoveSecret, moveDetail(st, want.Secrets))
 		return nil
 	}
-	typ, detail, warning, err := e.planValue(ctx, k, st, keys)
+	typ, detail, warning, err := e.planValue(ctx, k, st, keys, known)
 	switch {
 	case err != nil:
 		return err
@@ -160,7 +165,7 @@ func (e *Engine) planVoid(ctx context.Context, plan *Plan, act Action, keys []pr
 }
 
 // registerDetail describes the register action of a new void key, or returns a warning when apply cannot register it.
-func (e *Engine) registerDetail(ctx context.Context, k *manifest.Key, want *state.State, keys []provider.Key) (detail, warning string, err error) {
+func (e *Engine) registerDetail(ctx context.Context, k *manifest.Key, want *state.State, keys []provider.Key, known map[string]string) (detail, warning string, err error) {
 	when := issuedText(k, nil, true)
 	if len(want.Secrets) == 0 {
 		return fmt.Sprintf("track %s key; %s", k.Kind, when), "", nil
@@ -174,7 +179,7 @@ func (e *Engine) registerDetail(ctx context.Context, k *manifest.Key, want *stat
 	case value == "":
 		return fmt.Sprintf("%s key; %s is empty: after apply, write the key there or run orkeys put %s", k.Kind, secretList(want.Secrets), k.Name), "", nil
 	}
-	id, warning, err := e.checkValue(k, value, keys)
+	id, warning, err := e.checkValue(k, value, keys, known)
 	if err != nil || warning != "" {
 		return "", warning, err
 	}
@@ -183,7 +188,7 @@ func (e *Engine) registerDetail(ctx context.Context, k *manifest.Key, want *stat
 
 // planValue compares the value and the dates of a void key with its secret and its manifest. It reads the secret
 // only when the secret can hold a new value: the key waits for a value, or the issued date of the manifest changed.
-func (e *Engine) planValue(ctx context.Context, k *manifest.Key, st *state.State, keys []provider.Key) (typ ActionType, detail, warning string, err error) {
+func (e *Engine) planValue(ctx context.Context, k *manifest.Key, st *state.State, keys []provider.Key, known map[string]string) (typ ActionType, detail, warning string, err error) {
 	issued := orNone(k.Issued.String())
 	if k.Issued.String() == st.Issued && !waiting(st) {
 		if exp := st.CreatedAt.Add(k.TTL.Duration); !st.CreatedAt.IsZero() && !exp.Equal(st.ExpiresAt) {
@@ -210,7 +215,7 @@ func (e *Engine) planValue(ctx context.Context, k *manifest.Key, st *state.State
 	if err == nil && id == st.KeyID {
 		return ActSetDates, fmt.Sprintf("same value %s; issued %s -> %s; %s", short(id), orNone(st.Issued), issued, issuedText(k, st, false)), "", nil
 	}
-	id, warning, err = e.checkValue(k, value, keys)
+	id, warning, err = e.checkValue(k, value, keys, known)
 	if err != nil || warning != "" {
 		return "", "", warning, err
 	}
@@ -456,7 +461,7 @@ func (e *Engine) moveSecret(ctx context.Context, k *manifest.Key, st *state.Stat
 			}
 		}
 		for _, r := range gone {
-			if err := e.Secrets.DeleteField(ctx, r.Path, r.Field); err != nil {
+			if err := e.deleteSecretField(ctx, r, k.Name); err != nil {
 				return fmt.Errorf("remove secret %s: %w", r, err)
 			}
 		}
@@ -564,7 +569,7 @@ func (e *Engine) rotateVoid(ctx context.Context, st *state.State, kp *manifest.K
 			if slices.Contains(st.Secrets, r) {
 				continue
 			}
-			if err := e.Secrets.DeleteField(ctx, r.Path, r.Field); err != nil {
+			if err := e.deleteSecretField(ctx, r, st.Name); err != nil {
 				e.logf("%s: remove old secret field %s: %v", st.Name, r, err)
 			}
 		}

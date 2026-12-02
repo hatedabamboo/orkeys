@@ -181,8 +181,7 @@ func (e *Engine) remove(ctx context.Context, st *state.State, reason string) err
 		return errors.Join(errs...)
 	}
 	for _, r := range st.Secrets {
-		e.debug(ctx, "delete secret field", "key", st.Name, "secret", r.String())
-		if err := e.Secrets.DeleteField(ctx, r.Path, r.Field); err != nil {
+		if err := e.deleteSecretField(ctx, r, st.Name); err != nil {
 			return fmt.Errorf("remove secret %s: %w", r, err)
 		}
 	}

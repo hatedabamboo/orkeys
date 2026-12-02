@@ -78,11 +78,11 @@ When `issued` changes, `plan` reads the secret:
 
 | Change | Effect at `apply` or `rotate` |
 |---|---|
-| New manifest | `register`: saves the state. Adopts the value in `secret` if it is set |
+| New manifest | `register`: saves the state. Adopts the value in `secret` if it is set. `plan` refuses a value whose key ID is in the state of another key: write a new key to `secret` first |
 | Change `issued` | `adopt-value` or `set-dates`, see above |
 | Change `ttl` | `set-dates`: the expiry moves |
-| Change `secret` | `move-secret`: copies the value to the new places. The next `rotate` syncs the consumers. The old places stay until `revoke_grace` ends |
+| Change `secret` | `move-secret`: copies the value to the new places. The next `rotate` syncs the consumers. The old places stay until `revoke_grace` ends. A place that another key lists now is not deleted |
 | Remove `secret` | `move-secret`: deletes the value. `revoke_by_hand` names the key to revoke |
 | `disabled: true` | `update-state`. Stops the reminders. The key stays active at the vendor |
-| Delete the manifest | `delete`: deletes the secret fields, the GitHub secrets and the state. Counts against `max_deletes`. `revoke_by_hand` names the key to revoke |
+| Delete the manifest | `delete`: deletes the secret fields, the GitHub secrets and the state. It keeps a field that another manifest lists. Counts against `max_deletes`. `revoke_by_hand` names the key to revoke |
 | `rotate --now` | Error. Make the key at the vendor and run `put` |

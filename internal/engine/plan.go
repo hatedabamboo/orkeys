@@ -203,7 +203,7 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 		}
 
 		if c := p.Caps(); c.Manual || (c.ManualCreate && !k.TrackOnly() && (st == nil || !st.TrackOnly)) {
-			if err := e.planVoid(ctx, plan, act, lists[k.Provider]); err != nil {
+			if err := e.planVoid(ctx, plan, act, lists[k.Provider], known); err != nil {
 				return nil, nil, err
 			}
 			continue
