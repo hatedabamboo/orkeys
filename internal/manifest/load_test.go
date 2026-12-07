@@ -102,7 +102,26 @@ provider: openrouter
 description: d
 budget: {limit: 10}
 ttl: 7d
-`, "kind: personal keys are issued with orkeys request"},
+`, "prefix personal- is reserved for requested personal keys"},
+		"request kind over max_limit": {"teams/chat-core/dev-chat-core-p.yaml", `
+name: dev-chat-core-p
+kind: personal
+provider: openrouter
+env: dev
+description: d
+budget: {limit: 500}
+secret: {path: kv/llm/p}
+`, "budget.limit"},
+		"request kind ttl over kind": {"teams/chat-core/dev-chat-core-q.yaml", `
+name: dev-chat-core-q
+kind: personal
+provider: openrouter
+env: dev
+description: d
+ttl: 30d
+secret: {path: kv/llm/q}
+`, "ttl: more than kinds.personal.ttl 14d"},
+
 		"unknown kind": {"teams/chat-core/prod-chat-core-u.yaml", `
 name: prod-chat-core-u
 kind: batch
@@ -882,17 +901,6 @@ func TestAlertChannelDeprecated(t *testing.T) {
 	if len(ws) != 1 || !strings.Contains(ws[0].String(), "kinds.batch.alert_channel: deprecated") {
 		t.Fatalf("warnings %v", ws)
 	}
-	team := &Team{}
-	team.Channels.Notifications, team.Channels.Alerts = "#n", "#a"
-	if ch := team.ChannelFor(inv.Policy.Kind("batch")); ch != "#a" {
-		t.Fatalf("manifest kind: channel %q", ch)
-	}
-	if ch := team.ChannelFor(inv.Policy.Kind("personal")); ch != "#n" {
-		t.Fatalf("request kind: channel %q", ch)
-	}
-	if ch := team.ChannelFor(nil); ch != "#a" {
-		t.Fatalf("unknown kind: channel %q", ch)
-	}
 }
 
 const providersMap = `providers:
@@ -1308,5 +1316,26 @@ func TestVoidProviderProblems(t *testing.T) {
 	}
 	if ps := fmt.Sprint(inv.Validate()); !strings.Contains(ps, "kinds.personal.providers: a person makes the keys of tts at the vendor") {
 		t.Errorf("request kind with a void provider: %s", ps)
+	}
+}
+
+func TestRequested(t *testing.T) {
+	inv, err := Load(withKinds(t, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		kind, owner string
+		want        bool
+	}{
+		{"personal", "jdoe", true},
+		{"personal", "", false},
+		{"production", "", false},
+		{"gone", "jdoe", true},
+		{"gone", "", false},
+	} {
+		if got := inv.Policy.Requested(c.kind, c.owner); got != c.want {
+			t.Errorf("Requested(%q, %q) = %v", c.kind, c.owner, got)
+		}
 	}
 }

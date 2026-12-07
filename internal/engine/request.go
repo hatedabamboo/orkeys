@@ -142,7 +142,7 @@ func (e *Engine) Request(ctx context.Context, r Request) (*Issued, error) {
 	st := &state.State{
 		Name: name, Team: team.Team, Kind: r.Kind, Provider: r.Provider, Owner: r.User, Purpose: r.Purpose,
 		KeyID: pk.ID, CreatedAt: now, ExpiresAt: exp, LimitUSD: limit, LimitReset: reset,
-		NotifyChannel: team.Channels.Notifications, AlertChannel: team.ChannelFor(pol),
+		NotifyChannel: team.Channels.Notifications, AlertChannel: team.Channels.Notifications,
 	}
 	if err := e.putState(ctx, st); err != nil {
 		return undo(err)

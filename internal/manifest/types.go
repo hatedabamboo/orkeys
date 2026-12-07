@@ -22,13 +22,15 @@ const (
 
 func (p *Policy) Kind(name string) *KindPolicy { return p.Kinds[name] }
 
-// Requested reports whether keys of the kind are issued with orkeys request.
-// A kind missing from the policy counts as requested when it has an owner, so its keys still expire.
+// Requested reports whether a key of the kind with this owner was issued with orkeys request.
+// orkeys request always sets the owner. A manifest key has no owner, also when its kind has source: request.
+// A kind missing from the policy counts as requested when the key has an owner, so its keys still expire.
 func (p *Policy) Requested(kind, owner string) bool {
-	if kp := p.Kinds[kind]; kp != nil {
-		return kp.Source == SourceRequest
+	if owner == "" {
+		return false
 	}
-	return owner != ""
+	kp := p.Kinds[kind]
+	return kp == nil || kp.Source == SourceRequest
 }
 
 type Duration struct {
@@ -152,15 +154,6 @@ type KindPolicy struct {
 
 func (kp *KindPolicy) AllowsProvider(name string) bool {
 	return len(kp.Providers) == 0 || slices.Contains(kp.Providers, name)
-}
-
-// ChannelFor returns the team channel for alert events of a key of kind kp:
-// channels.notifications for source: request, channels.alerts for source: manifest.
-func (t *Team) ChannelFor(kp *KindPolicy) string {
-	if kp != nil && kp.Source == SourceRequest {
-		return t.Channels.Notifications
-	}
-	return t.Channels.Alerts
 }
 
 // Providers maps a provider name to its config. In policy.yaml it is a list with a name and a kind per entry,

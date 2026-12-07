@@ -80,6 +80,12 @@ its keys are made and how they end:
 - `request`: keys come from `orkeys request`. orkeys encrypts them to the owner. They expire at `ttl` and are not
   renewed. Requested key names are `<kind>-<login>-<time>`, so no manifest name can start with `<kind>-`.
 
+A manifest can also use a kind with `source: request`. Limits: the key has no owner, does not count against
+`max_active` or `max_total_limit`, and is not renewed. `apply` creates it and writes it to `secret`. `rotate` emits
+`expiry_notice` `notify_before` the expiry. At the expiry, `rotate` revokes the key and deletes its secret fields. The
+state stays with `expired: true`, so `apply` does not create the key again; `plan` shows a warning. Delete the
+manifest: the next `apply` removes the state. For a new key, add a manifest with a new name.
+
 | Field | Source | Default | Meaning |
 |---|---|---|---|
 | `source` | all | `manifest` | `manifest` or `request` |

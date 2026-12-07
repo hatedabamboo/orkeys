@@ -44,7 +44,7 @@ The result key depends on the command: `plan` (apply), `issued` (request), `revo
 | `rotation_synced` | info | Consumers use the new key; the old key will be revoked after `revoke_grace` |
 | `old_key_revoked` | info | The old key of a rotation was revoked |
 | `old_key_recheck` | info | The old key was used after the switch. orkeys revokes it after `recheck_grace` if it is not used again |
-| `expiry_notice` | info | A self-service key expires within `notify_before`, or a `void` key within `rotate_before` |
+| `expiry_notice` | info | A self-service key or a manifest key of a `source: request` kind expires within `notify_before`, or a `void` key within `rotate_before` |
 | `rotation_failed` | alert | A consumer did not sync or restart; the old key stays active |
 | `old_key_in_use` | alert | The old key was used after the switch, and again after `recheck_grace`; it is not revoked |
 | `consumers_synced` | info | `apply` wrote or deleted push consumer targets (GitHub Actions secrets) |

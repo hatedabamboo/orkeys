@@ -1,7 +1,7 @@
 | Field | Required | Meaning |
 |---|---|---|
 | `name` | yes | Same as the file name. Must match `naming` and start with `name_prefix` |
-| `kind` | yes | A kind with `source: manifest` |
+| `kind` | yes | A kind from `kinds`. A key of a kind with `source: request` is not rotated: `rotate` revokes it at expiry. See [Policy](Policy#kinds) |
 | `provider` | yes | A provider name from `providers`, allowed by the kind |
 | `env` | yes | One of `envs` |
 | `service` | no | Free text; exported as a metric label |

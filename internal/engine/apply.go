@@ -151,6 +151,10 @@ func (e *Engine) remove(ctx context.Context, st *state.State, reason string) err
 	if st.TrackOnly {
 		return fmt.Errorf("%s: tracked key %s; orkeys does not revoke it", st.Name, short(st.KeyID))
 	}
+	if st.Expired {
+		// rotate revoked the key at its expiry. Only the state is left.
+		return e.State.DeleteState(ctx, st.Name)
+	}
 	e.debug(ctx, "remove key", "key", st.Name, "reason", reason, "key_ids", strings.Join(shortAll(st.KnownIDs()), ","),
 		"secrets", len(st.Secrets), "pushed", len(st.Pushed))
 	// The push targets go first. If their delete fails, no key is revoked yet. The next run tries again.

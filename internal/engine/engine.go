@@ -145,7 +145,7 @@ func (e *Engine) stateFor(k *manifest.Key) *state.State {
 	}
 	if t := e.Inv.Teams[k.Team]; t != nil {
 		st.NotifyChannel = t.Channels.Notifications
-		st.AlertChannel = t.ChannelFor(e.Inv.Policy.Kind(k.Kind))
+		st.AlertChannel = t.Channels.Alerts
 	}
 	return st
 }

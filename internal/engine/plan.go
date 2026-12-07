@@ -119,11 +119,12 @@ func (p *Plan) Matches(cur *Plan) error {
 
 func (p *Plan) Empty() bool { return len(p.Actions) == 0 }
 
-// Deletes returns the number of delete actions. Each one revokes a key with no manifest.
+// Deletes returns the number of delete actions that revoke a key with no manifest. The delete of an expired state
+// revokes nothing.
 func (p *Plan) Deletes() int {
 	n := 0
 	for _, a := range p.Actions {
-		if a.Type == ActDelete {
+		if a.Type == ActDelete && (a.State == nil || !a.State.Expired) {
 			n++
 		}
 	}
@@ -231,6 +232,11 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 			plan.Actions = append(plan.Actions, act)
 			continue
 		}
+		if st.Expired {
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s: %s key expired %s and is revoked; delete the manifest",
+				k.Name, k.Kind, st.ExpiresAt.Format("2006-01-02")))
+			continue
+		}
 		if st.Provider != k.Provider || st.Kind != k.Kind {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s: provider or kind changed; add a key with a new name instead", k.Name))
 			continue
@@ -317,6 +323,13 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 			plan.Actions = append(plan.Actions, Action{
 				Type: ActUntrack, Name: st.Name, Team: st.Team, Provider: st.Provider, State: st,
 				Detail: "manifest removed; remove the state; key " + short(st.KeyID) + " stays at the provider",
+			})
+			continue
+		}
+		if st.Expired {
+			plan.Actions = append(plan.Actions, Action{
+				Type: ActDelete, Name: st.Name, Team: st.Team, Provider: st.Provider, State: st,
+				Detail: "manifest removed; remove the state of the expired key",
 			})
 			continue
 		}

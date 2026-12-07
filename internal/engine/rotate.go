@@ -77,8 +77,18 @@ func (e *Engine) rotateOne(ctx context.Context, st *state.State, keys []provider
 				st.Kind, st.Owner, st.Purpose, st.ExpiresAt.Format(time.DateOnly))
 		}
 
+	case force && (st.Expired || (kp != nil && kp.Source == manifest.SourceRequest)):
+		return fmt.Errorf("%s keys do not rotate; for a new key, add a manifest with a new name", st.Kind)
+
+	case st.Expired:
+		e.debug(ctx, "rotate: skip key: expired", "key", st.Name)
+		return nil
+
 	case kp == nil:
 		return fmt.Errorf("kind %q is not in policy.yaml kinds", st.Kind)
+
+	case kp.Source == manifest.SourceRequest:
+		return e.expireManifestKey(ctx, st, kp, now)
 
 	case e.byHand(st.Provider):
 		return e.rotateVoid(ctx, st, kp, keys, retry, force)
@@ -319,4 +329,27 @@ func stillUsed(pr state.PendingRevoke, old *provider.Key, usage *float64, caps p
 		return "used at " + old.LastUsedAt.UTC().Format("2006-01-02 15:04 UTC") + ", after the switch"
 	}
 	return ""
+}
+
+// expireManifestKey handles a manifest key of a request kind. It does not rotate. rotate emits expiry_notice
+// notify_before the expiry. At the expiry it revokes the key, deletes its secret fields, and keeps an expired state.
+func (e *Engine) expireManifestKey(ctx context.Context, st *state.State, kp *manifest.KindPolicy, now time.Time) error {
+	if now.Before(st.ExpiresAt) {
+		if st.ExpiryNotified || kp.NotifyBefore.Duration == 0 || now.Before(st.ExpiresAt.Add(-kp.NotifyBefore.Duration)) {
+			return nil
+		}
+		st.ExpiryNotified = true
+		e.emit(st, LevelInfo, EventExpiryNotice, "%s key expires %s; orkeys revokes it then and does not renew it",
+			st.Kind, st.ExpiresAt.Format(time.DateOnly))
+		return e.putState(ctx, st)
+	}
+	expired := state.State{
+		Name: st.Name, Team: st.Team, Kind: st.Kind, Env: st.Env, Service: st.Service, Provider: st.Provider,
+		CreatedAt: st.CreatedAt, ExpiresAt: st.ExpiresAt, NotifyChannel: st.NotifyChannel, AlertChannel: st.AlertChannel,
+		Expired: true,
+	}
+	if err := e.remove(ctx, st, fmt.Sprintf("%s key expired; add a manifest with a new name for a new key", st.Kind)); err != nil {
+		return err
+	}
+	return e.putState(ctx, &expired)
 }
