@@ -32,7 +32,7 @@ func (inv *Inventory) Warnings() []Problem {
 	for _, name := range slices.Sorted(maps.Keys(inv.Policy.Kinds)) {
 		if kp := inv.Policy.Kinds[name]; kp != nil && kp.AlertChannel != "" {
 			ps = append(ps, Problem{Path: "policy.yaml", Msg: fmt.Sprintf(
-				"kinds.%s.alert_channel: deprecated and ignored; alerts of source: request kinds go to channels.notifications, of source: manifest kinds to channels.alerts", name)})
+				"kinds.%s.alert_channel: deprecated and ignored; alerts of requested keys go to channels.notifications, of manifest keys to channels.alerts", name)})
 		}
 	}
 	return ps
@@ -160,11 +160,8 @@ func (inv *Inventory) Validate() []Problem {
 			add(p, "description: required")
 		}
 		kp := pol.Kind(k.Kind)
-		switch {
-		case kp == nil:
+		if kp == nil {
 			add(p, "kind: %q is not in policy.yaml kinds", k.Kind)
-		case kp.Source != SourceManifest:
-			add(p, "kind: %s keys are issued with orkeys request, not with manifests", k.Kind)
 		}
 		switch {
 		case pol.Manual(k.Provider):
@@ -292,7 +289,7 @@ func validateManifestKey(inv *Inventory, k *Key, kp *KindPolicy, add func(string
 	} else if want := pol.NamePrefixFor(k.Env, k.Team); !strings.HasPrefix(k.Name, want) {
 		add(p, "name: must start with %q (policy name_prefix)", want)
 	}
-	if kp != nil && kp.Source == SourceManifest {
+	if kp != nil {
 		if k.TTL.Duration > kp.TTL.Duration {
 			add(p, "ttl: more than kinds.%s.ttl %s", k.Kind, values.Days(kp.TTL.Duration))
 		}

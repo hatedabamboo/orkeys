@@ -3,6 +3,9 @@ kind limits per person and keeps owner, team and purpose in the state. Alerts go
 `channels.notifications`. At expiry, `rotate` revokes the key and deletes its state; there is no renewal. If the kind has
 `notify_before`, orkeys emits `expiry_notice` that long before expiry.
 
+A manifest can use the same kind. That key is not a requested key: `apply` creates it and writes it to `secret`.
+`rotate` revokes it at expiry. See [Policy](Policy#kinds).
+
 To revoke a requested key before expiry, run `orkeys revoke <name>`. Get the name from `orkeys issued`. Do not use
 `orkeys or delete` for this: it deletes the provider key and keeps the state, and the key still counts against
 `max_active` and `max_total_limit` until it expires. If the provider key is already deleted, `orkeys revoke` removes the

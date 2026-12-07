@@ -137,7 +137,9 @@ Ask the user for facts you cannot find: the team, the env, the provider, the lim
 - One key per file: `teams/<team>/<name>.yaml`. `name` is the file name without `.yaml`.
 - `name` starts with `name_prefix` (default `{env}-{team}-`, for example `prod-search-`) and matches `naming`.
 - `name` must not start with `<kind>-` of a kind with `source: request`.
-- `kind` is a kind with `source: manifest` (or no `source`). Request kinds are for `orkeys request`, not for manifests.
+- `kind` is a kind from `kinds`. A kind with `source: request` is allowed: the key has the kind's `ttl`, budget and
+  `max_limit` and no owner. It does not rotate: `rotate` revokes it at expiry. For a new key, add a manifest with a
+  new name.
 - `provider` is a name from `providers` and is allowed by the kind's `providers`.
 - `env` is one of `envs`. `description` is required: say what uses the key.
 - `budget.limit` is at most the kind `max_limit`. Omit `budget` to use the kind default. DeepInfra and ElevenLabs
@@ -197,6 +199,7 @@ Tell the user what `apply` will do before they merge. These changes have effects
 | Change `provider` or `kind` of a key with state | `plan` shows "provider or kind changed". Make a new manifest with a new name instead |
 | Change `budget` | Sets the new limit at the provider. No new key |
 | Add a `github` consumer | Writes the key to the GitHub secret (`sync-consumers`) |
+| New file with a `source: request` kind | Creates a key. `rotate` revokes it at expiry and keeps an expired state; `plan` warns until the file is deleted |
 | `disabled: true` | Disables the key at the provider and stops rotation. Keeps state and secret. Prefer this to deleting the file when the user may need the key again |
 | `import: {id, name}` | Adopts an existing provider key. The user must first write its value to `secret.path` |
 | `import` with `track_only: true` | Saves only the state. orkeys exports metrics and does not change the key |

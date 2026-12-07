@@ -362,7 +362,8 @@ func (x *Exporter) render() []byte {
 		for _, id := range st.KnownIDs() {
 			known[st.Provider+"/"+id] = true
 		}
-		if x.pollOK[st.Provider] {
+		// An expired state has no key. Its metrics would report a missing key.
+		if x.pollOK[st.Provider] && !st.Expired {
 			active = append(active, st)
 		}
 	}

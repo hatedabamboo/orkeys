@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.8.2 (2026-12-07)
+
+- (feat) A key manifest can use a kind with `source: request`, for example `personal`. `apply` creates the key and
+  writes it to `secret`. The key has no owner and does not rotate. At expiry `rotate` revokes it and deletes its secret
+  fields; `plan` warns until the manifest is deleted (#50) [5ab3d61](https://github.com/hatedabamboo/orkeys/commit/5ab3d6188469a8ebd31cc51479f0774e2163ab0a)
+- (change) Alerts of manifest keys go to `channels.alerts` and alerts of requested keys go to
+  `channels.notifications`. Before, orkeys picked the channel from the kind `source` (#50) [5ab3d61](https://github.com/hatedabamboo/orkeys/commit/5ab3d6188469a8ebd31cc51479f0774e2163ab0a)
+- (change) `orkeys rotate --now` refuses manifest keys of a `source: request` kind (#50) [5ab3d61](https://github.com/hatedabamboo/orkeys/commit/5ab3d6188469a8ebd31cc51479f0774e2163ab0a)
+
 ## v0.8.1 (2026-12-02)
 
 - (fix) `apply` and `rotate` no longer delete a secret field that another manifest key lists. Before, a `delete` of a

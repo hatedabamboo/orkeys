@@ -76,6 +76,9 @@ type State struct {
 	Purpose  string `json:"purpose,omitempty"`
 	// TrackOnly: orkeys only keeps the state of the key for metrics. It does not change, rotate or revoke the key.
 	TrackOnly bool `json:"track_only,omitempty"`
+	// Expired: rotate revoked the manifest key of a request kind at its expiry. The state has no key and no secrets.
+	// It stays until the manifest is deleted, so apply does not make the key again.
+	Expired bool `json:"expired,omitempty"`
 	// Disabled is disabled: true in the manifest. The exporter uses it to tell a planned disable from a disable
 	// outside orkeys.
 	Disabled bool `json:"disabled,omitempty"`
