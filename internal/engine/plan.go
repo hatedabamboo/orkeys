@@ -34,6 +34,9 @@ const (
 	ActTrack ActionType = "track"
 	// ActUntrack removes the state of a tracked key whose manifest is gone. The key stays at the provider.
 	ActUntrack ActionType = "untrack"
+	// ActForget removes a key whose provider is gone from policy.yaml: its secret fields, GitHub secrets and state.
+	// orkeys has no management key for the provider, so the key stays at the provider. A person revokes it.
+	ActForget ActionType = "forget"
 	// ActSyncConsumers writes the key to new push consumers and deletes removed ones.
 	ActSyncConsumers ActionType = "sync-consumers"
 	// ActResume finishes an interrupted key issue.
@@ -119,12 +122,12 @@ func (p *Plan) Matches(cur *Plan) error {
 
 func (p *Plan) Empty() bool { return len(p.Actions) == 0 }
 
-// Deletes returns the number of delete actions that revoke a key with no manifest. The delete of an expired state
-// revokes nothing.
+// Deletes returns the number of delete actions that revoke a key with no manifest, and of forget actions. The delete
+// of an expired state revokes nothing. A forget revokes nothing, but its consumers lose the key.
 func (p *Plan) Deletes() int {
 	n := 0
 	for _, a := range p.Actions {
-		if a.Type == ActDelete && (a.State == nil || !a.State.Expired) {
+		if a.Type == ActForget || a.Type == ActDelete && (a.State == nil || !a.State.Expired) {
 			n++
 		}
 	}
@@ -321,6 +324,10 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 	}
 
 	for _, st := range states {
+		if e.Inv.Key(st.Name) == nil && !e.Inv.Policy.HasProvider(st.Provider) {
+			plan.Actions = append(plan.Actions, e.forgetAction(st))
+			continue
+		}
 		if e.Inv.Policy.Requested(st.Kind, st.Owner) || e.Inv.Key(st.Name) != nil {
 			continue
 		}
@@ -382,9 +389,31 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 		"fingerprint", plan.Fingerprint)
 	if n, limit := plan.Deletes(), e.Inv.Policy.DeleteLimit(); n > limit {
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
-			"%d keys to revoke, more than max_deletes %d; apply refuses this plan without --allow-deletes %d", n, limit, n))
+			"%d keys to revoke or forget, more than max_deletes %d; apply refuses this plan without --allow-deletes %d", n, limit, n))
 	}
 	return plan, lists, nil
+}
+
+// forgetAction plans the state st of a provider that is gone from policy.yaml. Without the provider, orkeys cannot
+// revoke the key. A tracked key and an expired key have only a state to remove.
+func (e *Engine) forgetAction(st *state.State) Action {
+	a := Action{Name: st.Name, Team: st.Team, Provider: st.Provider, State: st}
+	gone := "provider " + st.Provider + " is not in policy.yaml"
+	switch {
+	case st.TrackOnly:
+		a.Type, a.Detail = ActUntrack, gone+"; remove the state; key "+short(st.KeyID)+" stays at the provider"
+	case st.Expired:
+		a.Type, a.Detail = ActDelete, gone+"; remove the state of the expired key"
+	default:
+		a.Type, a.Detail = ActForget, gone+"; remove the state"
+		if len(st.Secrets) > 0 {
+			a.Detail += "; delete secret " + secretList(st.Secrets)
+		}
+		if ids := oldValues(st, ""); len(ids) > 0 {
+			a.Detail += "; revoke " + strings.Join(ids, ", ") + " at " + st.Provider + " by hand"
+		}
+	}
+	return a
 }
 
 // importTarget returns the provider key that k imports, or a warning why the import cannot run.

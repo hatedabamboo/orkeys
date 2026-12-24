@@ -66,6 +66,13 @@ func (e *Engine) rotateOne(ctx context.Context, st *state.State, keys []provider
 		"rotation", st.Rotation, "expires", st.ExpiresAt, "pending_revokes", len(st.PendingRevokes), "retry", retry, "force", force)
 
 	switch {
+	case !e.Inv.Policy.HasProvider(st.Provider):
+		if force {
+			return fmt.Errorf("provider %s is not in policy.yaml; apply removes the key", st.Provider)
+		}
+		e.debug(ctx, "rotate: skip key: provider not in policy.yaml; apply removes it", "key", st.Name, "provider", st.Provider)
+		return nil
+
 	case e.Inv.Policy.Requested(st.Kind, st.Owner):
 		if !now.Before(st.ExpiresAt) {
 			return e.remove(ctx, st, fmt.Sprintf("%s key of %s expired; request a new one if needed", st.Kind, st.Owner))

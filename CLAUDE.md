@@ -195,6 +195,7 @@ Tell the user what `apply` will do before they merge. These changes have effects
 | Change | Effect at `apply` or `rotate` |
 |---|---|
 | New file | Creates a new key and writes it to `secret` |
+| Remove a provider from `policy.yaml` | `forget` for each key of the provider in the state: deletes the secret fields, the GitHub secrets and the state. The key stays live at the provider. Counts against `max_deletes`. Delete the manifests and `apply` before you remove the provider |
 | Delete the file | Revokes the key at the provider and removes its secret fields and GitHub secrets. `apply` refuses more than `max_deletes` (default 3) revokes in one run |
 | Rename the file and `name` | Revokes the old key and creates a new one. Consumers get a new key |
 | Change `secret` (add, remove or change a place) | Reissues the key and writes it to all places |

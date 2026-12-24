@@ -43,7 +43,7 @@ Global flags for inventory commands:
 
 ### Apply safety
 
-- `apply` refuses a plan that revokes more than `max_deletes` keys (default 3), before it changes anything. A
+- `apply` refuses a plan that revokes or forgets more than `max_deletes` keys (default 3), before it changes anything. A
   checkout of the wrong branch or a missing `teams/` directory shows every key as removed. Check the plan, then run
   `apply --allow-deletes <n>`. `plan` shows a warning for such a plan.
 - `plan --out plan.json` saves the plan with a fingerprint of its actions. `apply --plan plan.json` makes a new plan

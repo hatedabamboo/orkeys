@@ -51,7 +51,7 @@ The result key depends on the command: `plan` (apply), `issued` (request), `revo
 | `consumers_sync_failed` | alert | A push consumer write or delete failed; the next `apply` tries again |
 | `key_expired` | alert | A `void` key is past its expiry. Once a day until `orkeys put` |
 | `value_missing` | alert | A `void` key with `secret` has no value. Once a day until `orkeys put` |
-| `revoke_by_hand` | alert | orkeys does not use an old `void` key any more. Revoke it at the vendor |
+| `revoke_by_hand` | alert | orkeys does not use an old `void` key any more, or `apply` forgot a key of a provider that is gone from `policy.yaml`. Revoke it at the vendor |
 
 `level` picks `channel`: `info` uses the team's `channels.notifications`, `alert` uses `channels.alerts`.
 `run_url` is set when orkeys runs in GitHub Actions.

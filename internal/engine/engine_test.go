@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -746,6 +747,55 @@ func TestDeepInfraKeyDisabledAtProvider(t *testing.T) {
 	if !strings.Contains(strings.Join(p.Warnings, "\n"), stagingKey+": key ") ||
 		!strings.Contains(strings.Join(p.Warnings, "\n"), "orkeys cannot enable deepinfra keys") {
 		t.Fatalf("warnings: %v", p.Warnings)
+	}
+}
+
+// A provider removed from policy.yaml has no management key. plan forgets its keys: it deletes their secrets and
+// state, and a person revokes the keys. Before, apply failed with "provider is not configured".
+func TestProviderRemovedFromPolicy(t *testing.T) {
+	v := setup(t)
+	v.apply(t)
+	if _, err := v.request(t, Request{User: "jdoe", Kind: "personal", Provider: "deepinfra", Purpose: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(v.root, "teams/chat-core/"+stagingKey+".yaml")); err != nil {
+		t.Fatal(err)
+	}
+	pol, _ := os.ReadFile(filepath.Join(v.root, "policy.yaml"))
+	pol = []byte(strings.ReplaceAll(string(pol), "providers: [openrouter, deepinfra]", "providers: [openrouter]"))
+	pol = []byte(strings.Replace(string(pol), "  deepinfra:\n    management_key: kv/orkeys/providers/deepinfra\n", "", 1))
+	if err := os.WriteFile(filepath.Join(v.root, "policy.yaml"), pol, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	delete(v.e.Providers, "deepinfra")
+	v.reload(t)
+	keys := len(v.di.keys)
+
+	if err := v.rotate(t, RotateOptions{}); err != nil {
+		t.Fatalf("rotate before apply: %v", err)
+	}
+	p := v.plan(t)
+	var forgets []string
+	for _, a := range p.Actions {
+		if a.Type == ActForget {
+			forgets = append(forgets, a.Name+": "+a.Detail)
+		}
+	}
+	if len(forgets) != 2 || p.Deletes() != 2 || !strings.Contains(forgets[0]+forgets[1], "at deepinfra by hand") {
+		t.Fatalf("plan: %s %v", types(p), forgets)
+	}
+	v.apply(t)
+	if states, _ := v.store.ListStates(context.Background()); slices.ContainsFunc(states, func(st *state.State) bool { return st.Provider == "deepinfra" }) {
+		t.Fatal("deepinfra state left after apply")
+	}
+	if _, err := v.store.Read(context.Background(), "kv/llm/staging/chat-core/evals"); err == nil {
+		t.Fatal("secret of the forgotten key not deleted")
+	}
+	if len(v.di.keys) != keys || !v.events.Has(EventRevokeByHand, "provider deepinfra is not in policy.yaml") {
+		t.Fatalf("keys at the provider %d -> %d; events %+v", keys, len(v.di.keys), v.events)
+	}
+	if got := types(v.plan(t)); got != "" {
+		t.Fatalf("plan after apply: %s", got)
 	}
 }
 

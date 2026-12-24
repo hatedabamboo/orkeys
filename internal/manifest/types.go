@@ -255,6 +255,12 @@ func (ps *Providers) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+// HasProvider reports whether policy.yaml lists the provider name.
+func (p *Policy) HasProvider(name string) bool {
+	_, ok := p.Providers[name]
+	return ok
+}
+
 // ProviderKind returns the provider type (openrouter, deepinfra) of a configured provider name.
 // An unknown name is returned as is, so a key with provider: openrouter still finds its type.
 func (p *Policy) ProviderKind(name string) string {
