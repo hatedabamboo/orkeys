@@ -47,7 +47,7 @@ func (d *deepInfra) List(ctx context.Context) ([]Key, error) {
 	}
 	out := make([]Key, 0, len(tokens))
 	for _, t := range tokens {
-		k := Key{ID: t.TokenID, Name: t.Name, Disabled: t.Disabled}
+		k := Key{ID: t.TokenID, Name: t.Name, Disabled: t.Disabled, Scopes: t.Scopes}
 		if t.CreatedAt > 0 {
 			k.CreatedAt = t.Created()
 		}

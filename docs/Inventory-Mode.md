@@ -24,7 +24,7 @@ To start, copy [`examples/inventory`](https://github.com/hatedabamboo/orkeys/tre
 | `orkeys issued` | List active requested keys with owner, purpose, spend and expiry. Filters: `--team`, `--owner`, `--kind`. `--markdown` for a table |
 | `orkeys revoke <name>...` | **Revokes keys.** Revoke requested keys before they expire: deletes the provider key, the secret fields and the GitHub secrets, and removes the state. Optional `--reason`. Asks for confirmation; `--yes` in scripts |
 | `orkeys state [name]` | List the keys in the state store with source, owner, key ID, limit, expiry and rotation. Filters: `--team`, `--kind`, `--owner`, `--provider`, `--source`. With a name, print that state entry as JSON. Needs no management keys |
-| `orkeys import` | Print a manifest with an `import` block for each provider key that orkeys does not manage. `--track-only`: print manifests with `track_only: true` and no `secret` |
+| `orkeys import` | Print a manifest with an `import` block for each provider key that orkeys does not manage. Fills in `name`, `env`, `kind`, `scopes` and the team when the key and `policy.yaml` give them. `--track-only`: print manifests with `track_only: true` and no `secret` |
 | `orkeys hygiene` | **Changes keys** unless you pass `--dry-run`: revokes keys of people who left the GitHub org, lists unused keys |
 | `orkeys unlock [id]` | Show the state lock, or remove it by ID after a crashed run |
 | `orkeys exporter` | Serve spend, limits, expiry and rotation state as Prometheus metrics |

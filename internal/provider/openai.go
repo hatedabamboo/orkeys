@@ -64,6 +64,7 @@ func (o *openAI) List(ctx context.Context) ([]Key, error) {
 			SpendWeekUSD:  &w,
 			SpendMonthUSD: &m,
 			UsageUSD:      &m,
+			Scopes:        k.Scopes,
 		})
 	}
 	return out, nil

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/hatedabamboo/orkeys/internal/engine"
 	"github.com/hatedabamboo/orkeys/internal/manifest"
 	"github.com/hatedabamboo/orkeys/internal/provider"
@@ -286,6 +288,30 @@ func TestRenderPlanMarkdownAndImportStubs(t *testing.T) {
 	out = b.String()
 	if !strings.Contains(out, "issued: 2026-10-15\n") || strings.Contains(out, "import:") || !strings.Contains(out, "orkeys put") {
 		t.Errorf("by-hand stub:\n%s", out)
+	}
+
+	b.Reset()
+	writeImportStubs(&b, []engine.Candidate{
+		{Provider: "deepinfra", Name: "prod-search-rerank", Team: "search", Env: "prod", Kind: "production",
+			Key: &provider.Key{ID: "t1", Name: "prod-search-rerank.20261101", Scopes: []string{"inference", "models:read"}}},
+		{Provider: "deepinfra", ScopesError: "unrestricted is not allowed", Key: &provider.Key{ID: "t2", Name: "x", Scopes: []string{"unrestricted"}}},
+	}, false)
+	out = b.String()
+	for _, want := range []string{
+		"Save as teams/search/prod-search-rerank.yaml.",
+		"name: prod-search-rerank\nkind: production\nprovider: deepinfra\nenv: prod\n",
+		"scopes: [inference, models:read]\n",
+		"Save as teams/<team>/<name>.yaml.",
+		"name: TODO\nkind: TODO\nprovider: deepinfra\nenv: TODO\n",
+		"# scopes at the provider: unrestricted; not allowed in a manifest: unrestricted is not allowed\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	var stub struct{ Scopes []string }
+	if err := yaml.Unmarshal([]byte(strings.SplitN(out, "---\n", 2)[0]), &stub); err != nil || len(stub.Scopes) != 2 || stub.Scopes[1] != "models:read" {
+		t.Errorf("stub YAML: %v %+v", err, stub)
 	}
 }
 

@@ -198,6 +198,54 @@ func TestUnmanagedAndImportCandidates(t *testing.T) {
 	}
 }
 
+func TestImportSuggestsManifestFields(t *testing.T) {
+	v := setup(t)
+	v.apply(t)
+	if err := os.MkdirAll(filepath.Join(v.root, "teams/chat"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	team, _ := os.ReadFile(filepath.Join(v.root, "teams/chat-core/team.yaml"))
+	team = []byte(strings.Replace(string(team), "team: chat-core", "team: chat", 1))
+	if err := os.WriteFile(filepath.Join(v.root, "teams/chat/team.yaml"), team, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	v.reload(t)
+	v.or.keys = append(v.or.keys,
+		provider.Key{ID: "k1", Name: "staging-chat-core-search.20261101"}, // the longest prefix: team chat-core
+		provider.Key{ID: "k2", Name: "rogue"},                             // no env and team prefix
+		provider.Key{ID: "k3", Name: prodKey + ".20261101"},               // the name of a manifest
+		provider.Key{ID: "k4", Name: "dev-chat-x"},                        // team chat
+		provider.Key{ID: "k5", Name: "dev-chat-core-y.20261101"},          // two keys with one name
+		provider.Key{ID: "k6", Name: "dev-chat-core-y.20261201"},
+	)
+	c, err := v.e.Import(context.Background())
+	if err != nil || len(c) != 6 {
+		t.Fatalf("import %+v %v", c, err)
+	}
+	got := map[string]string{}
+	for _, x := range c {
+		got[x.Key.ID] = strings.Join([]string{x.Name, x.Team, x.Env, x.Kind}, "|")
+	}
+	want := map[string]string{
+		"k1": "staging-chat-core-search|chat-core|staging|production",
+		"k2": "|||production",
+		"k3": "|||production",
+		"k4": "dev-chat-x|chat|dev|production",
+		"k5": "|||production",
+		"k6": "|||production",
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("%s: got %q, want %q", id, got[id], w)
+		}
+	}
+	for in, want := range map[string]string{"a.20261101": "a", "a.2026": "a.2026", "a.2026110x": "a.2026110x", ".20261101": ".20261101"} {
+		if got := undated(in); got != want {
+			t.Errorf("undated(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRotation(t *testing.T) {
 	v := setup(t)
 	v.apply(t)

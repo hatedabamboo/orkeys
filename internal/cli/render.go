@@ -99,15 +99,17 @@ func writeImportStubs(w io.Writer, cands []engine.Candidate, trackOnly bool) {
 		fmt.Fprintf(w, "# %s key %q: %s\n", c.Provider, k.Name, strings.Join(info, ", "))
 		// A managed key of a provider that cannot create keys has no import block. The value in the secret names it.
 		byHand := c.ByHand && !trackOnly
+		file := fmt.Sprintf("teams/%s/%s.yaml", orTODO(c.Team, "<team>"), orTODO(c.Name, "<name>"))
 		switch {
 		case trackOnly:
-			fmt.Fprintf(w, "# Save as teams/<team>/<name>.yaml. orkeys exports the spend and does not change the key.\n")
+			fmt.Fprintf(w, "# Save as %s. orkeys exports the spend and does not change the key.\n", file)
 		case byHand:
-			fmt.Fprintf(w, "# Write the current key value to secret.path first, or run orkeys put after apply. Save as teams/<team>/<name>.yaml.\n")
+			fmt.Fprintf(w, "# Write the current key value to secret.path first, or run orkeys put after apply. Save as %s.\n", file)
 		default:
-			fmt.Fprintf(w, "# Write the current key value to secret.path first. Save as teams/<team>/<name>.yaml.\n")
+			fmt.Fprintf(w, "# Write the current key value to secret.path first. Save as %s.\n", file)
 		}
-		fmt.Fprintf(w, "name: TODO\nkind: TODO\nprovider: %s\nenv: TODO\ndescription: TODO\n", c.Provider)
+		fmt.Fprintf(w, "name: %s\nkind: %s\nprovider: %s\nenv: %s\ndescription: TODO\n",
+			orTODO(c.Name, "TODO"), orTODO(c.Kind, "TODO"), c.Provider, orTODO(c.Env, "TODO"))
 		switch {
 		case byHand && !k.CreatedAt.IsZero():
 			fmt.Fprintf(w, "issued: %s\n", k.CreatedAt.Format(time.DateOnly))
@@ -117,6 +119,18 @@ func writeImportStubs(w io.Writer, cands []engine.Candidate, trackOnly bool) {
 		}
 		if trackOnly {
 			fmt.Fprintf(w, "track_only: true\n")
+		}
+		// fal.ai allows scopes only on tracked keys. A person sets them at fal.ai.
+		switch {
+		case len(k.Scopes) == 0 || byHand:
+		case c.ScopesError != "":
+			fmt.Fprintf(w, "# scopes at the provider: %s; not allowed in a manifest: %s\n", strings.Join(k.Scopes, ", "), c.ScopesError)
+		default:
+			scopes := make([]string, len(k.Scopes))
+			for i, s := range k.Scopes {
+				scopes[i] = yamlString(s)
+			}
+			fmt.Fprintf(w, "scopes: [%s]\n", strings.Join(scopes, ", "))
 		}
 		if k.LimitUSD != nil {
 			reset := k.LimitReset
@@ -129,6 +143,13 @@ func writeImportStubs(w io.Writer, cands []engine.Candidate, trackOnly bool) {
 			fmt.Fprintf(w, "secret:\n  path: TODO\n")
 		}
 	}
+}
+
+func orTODO(v, todo string) string {
+	if v == "" {
+		return todo
+	}
+	return v
 }
 
 func dateOr(zero bool, t time.Time) string {
