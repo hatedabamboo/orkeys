@@ -1,11 +1,8 @@
 # orkeys
 
-[![Release](https://img.shields.io/github/v/release/hatedabamboo/orkeys)](https://github.com/hatedabamboo/orkeys/releases)
-[![Go Reference](https://pkg.go.dev/badge/github.com/hatedabamboo/orkeys.svg)](https://pkg.go.dev/github.com/hatedabamboo/orkeys)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/hatedabamboo/orkeys)](https://github.com/hatedabamboo/orkeys/releases) [![Go Reference](https://pkg.go.dev/badge/github.com/hatedabamboo/orkeys.svg)](https://pkg.go.dev/github.com/hatedabamboo/orkeys) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`orkeys` (pronounced "ORKies") is IaC for LLM API keys. You describe keys in YAML, and orkeys creates, limits,
-rotates and revokes them at the provider, and delivers them to the services that use them.
+`orkeys` (pronounced "ORKies") is IaC for LLM API keys. You describe keys in YAML, and orkeys creates, limits, rotates and revokes them at the provider, and delivers them to the services that use them.
 
 Full documentation: [wiki](https://github.com/hatedabamboo/orkeys/wiki).
 
@@ -33,12 +30,11 @@ Providers do not have the same APIs, so orkeys cannot do the same things with ea
 | DeepInfra | yes | no, metric only; set in the dashboard | no, dashboard only | yes | yes, this month |
 | Gemini (Google AI Studio) | yes, in one Google Cloud project | no, metric only | no | yes | no, last use only |
 
-Vendors without a key API: a provider of type `void`. orkeys tracks the expiry and delivers the value that a person
-enters. See [Provider support](https://github.com/hatedabamboo/orkeys/wiki/Provider-Support) for the full tables.
+Vendors without a key API: a provider of type `void`. orkeys tracks the expiry and delivers the value that a person enters. See [Provider support](https://github.com/hatedabamboo/orkeys/wiki/Provider-Support) for the full tables.
 
 ## Install
 
-Go 1.24 or later:
+Go 1.26 or later:
 
 ```sh
 go install github.com/hatedabamboo/orkeys@latest
@@ -64,8 +60,7 @@ orkeys or disable ci
 orkeys or delete ci -y
 ```
 
-Commands: `orkeys openrouter` (`or`), `orkeys openai` (`oa`), `orkeys elevenlabs` (`el`), `orkeys fal`,
-`orkeys deepinfra` (`di`). Gemini keys use `orkeys keys -p <provider>`. Each provider page in the wiki lists its variables and limits.
+Commands: `orkeys openrouter` (`or`), `orkeys openai` (`oa`), `orkeys elevenlabs` (`el`), `orkeys fal`, `orkeys deepinfra` (`di`). Gemini keys use `orkeys keys -p <provider>`. Each provider page in the wiki lists its variables and limits.
 
 ## Quick start: inventory mode
 
@@ -103,9 +98,7 @@ orkeys apply --repo .        # create, update and revoke keys
 orkeys rotate --repo .       # rotate keys before expiry; run it hourly
 ```
 
-Copy [`examples/inventory`](examples/inventory) to start. It has GitHub Actions workflows for `rotate` and
-`hygiene`. Read [Inventory mode](https://github.com/hatedabamboo/orkeys/wiki/Inventory-Mode) before the first
-`apply`.
+Copy [`examples/inventory`](examples/inventory) to start. It has GitHub Actions workflows for `rotate` and `hygiene`. Read [Inventory mode](https://github.com/hatedabamboo/orkeys/wiki/Inventory-Mode) before the first `apply`.
 
 ## Contributing
 
