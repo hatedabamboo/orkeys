@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## v0.9.0 (2026-12-24)
+
+- (change) Breaking: `validate` rejects `disabled: true` on DeepInfra keys. DeepInfra disables keys only in its
+  dashboard. Delete the manifest to revoke the key [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (remove) Breaking: `orkeys di disable` and the `--limit` flag of `orkeys di create` and `orkeys di update`.
+  DeepInfra refuses limit changes from every API key. Set limits in the DeepInfra dashboard [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (feat) `apply`, `rotate`, `request` and `revoke` create and revoke DeepInfra keys. The management key needs the
+  `account_api_key` scope. `budget` of a DeepInfra key is a metric only. The provider option `track_only: true` is no
+  longer necessary [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (feat) `orkeys di create`, `orkeys di update --scopes` and `orkeys di delete` work with a key that has the
+  `account_api_key` scope. `orkeys di list` and `orkeys di get` show tokens disabled in the dashboard, and `get` shows
+  who disabled the token and why [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (change) DeepInfra `scopes` must not have `account_api_key`, in manifests and in `orkeys di`. `orkeys di scopes`
+  shows the scopes of the API schema when DeepInfra refuses to list them [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (fix) With `track_disabled: true`, `plan` shows a warning for a DeepInfra key disabled in the dashboard. Before,
+  `plan` showed `enable`, and `apply` failed [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (change) `orkeys keys create --limit` fails for a provider without a per-key limit. Before, orkeys ignored the
+  limit [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
+- (fix) `apply` no longer fails for keys of a provider that is gone from `policy.yaml`. `plan` shows `forget`: `apply`
+  deletes the secret fields, the GitHub secrets and the state, and sends `revoke_by_hand`. The key stays live at the
+  provider. `forget` counts against `max_deletes`, and `rotate` skips these keys [985817c](https://github.com/hatedabamboo/orkeys/commit/985817c37e80d2d87e1519be149255a1b8502e6b)
+- (feat) `orkeys import` fills in `name`, `env` and the team from the provider key name when it matches `naming` and
+  `name_prefix`, `kind` when one kind allows the provider, and the `scopes` of DeepInfra, OpenAI and ElevenLabs keys [91f898e](https://github.com/hatedabamboo/orkeys/commit/91f898eefbb6a15741657265ca57da477e267472)
+
 ## v0.8.2 (2026-12-07)
 
 - (feat) A key manifest can use a kind with `source: request`, for example `personal`. `apply` creates the key and
