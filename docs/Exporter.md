@@ -32,7 +32,7 @@ fal.ai keys this rule is the only control of spend: these providers do not stop 
 |---|---|
 | `orkeys_key_spend_usd` | Spend in the current limit period (`reset`: today, this week or this month) |
 | `orkeys_key_budget_usd` | `budget.limit` from the manifest for the same period. Not for `void` keys |
-| `orkeys_key_hard_limit_usd` | Limit that the provider reports for the same period. A limit changed outside orkeys shows here, and differs from `orkeys_key_budget_usd`. No series for a key without a limit at the provider, and for providers without a per-key limit (OpenAI, fal.ai). A key missing at the provider shows `budget.limit` |
+| `orkeys_key_hard_limit_usd` | Limit that the provider reports for the same period. A limit changed outside orkeys shows here, and differs from `orkeys_key_budget_usd`. No series for a key without a limit at the provider, and for providers without a per-key limit (OpenAI, fal.ai, Gemini). DeepInfra shows a limit set in the dashboard. A key missing at the provider shows `budget.limit` |
 | `orkeys_key_usage_usd_total` | Counter of the key usage in USD, as the provider reports it. Use `increase()` or `rate()`. It resets at each rotation; DeepInfra, OpenAI and fal.ai also reset it at the start of each month, ElevenLabs at the start of each billing period. OpenAI data is hours late |
 | `orkeys_key_expires_timestamp_seconds` | Expiry. Not for a tracked key without a provider expiry |
 | `orkeys_key_last_used_timestamp_seconds` | Last use (OpenRouter, OpenAI and Gemini). Gemini: from Cloud Monitoring, up to 5 minutes late. OpenRouter reports the request time for recently used keys, so treat it as "recently used", not as an exact time |
@@ -40,7 +40,7 @@ fal.ai keys this rule is the only control of spend: these providers do not stop 
 | `orkeys_key_rotation_state` | 0 idle, 1 consumers not synced, 2 old key waits for revoke, 4 failed |
 | `orkeys_key_pending_revoke_timestamp_seconds` | Earliest planned revoke time of an old key after a rotation. `rotate` holds the revoke while the old key is in use. A value far in the past means that a consumer still uses the old key |
 | `orkeys_key_missing` | 1 if the key is not found at the provider, or a `void` key has no value yet. A `void` key with a value shows 0: orkeys cannot see it at the vendor |
-| `orkeys_key_disabled` | 0 enabled, 1 disabled by the manifest (`disabled: true`), 2 disabled at the provider and not in the manifest. DeepInfra: a limit of 0 is disabled. No series for a missing key |
+| `orkeys_key_disabled` | 0 enabled, 1 disabled by the manifest (`disabled: true`), 2 disabled at the provider and not in the manifest. DeepInfra: a key disabled in the dashboard, or with a limit of 0. No series for a missing key |
 | `orkeys_key_track_only` | 1 if the key has `track_only: true`: orkeys does not rotate it, and a person must renew it before `orkeys_key_expires_timestamp_seconds`. 0 for a managed key |
 | `orkeys_unmanaged_keys{provider}` | Provider keys without state that the provider options do not ignore. Not exported with `report_unmanaged: false`. The exporter reads the options from `--policy` or from the copy in the state store |
 | `orkeys_provider_poll_success{provider}` | 1 if the last poll worked |

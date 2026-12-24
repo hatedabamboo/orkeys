@@ -2,7 +2,7 @@ Inventory mode manages keys of all providers from a git repository of YAML manif
 providers, a secrets store and Kubernetes match the manifests, rotates keys before they expire, issues short-lived
 self-service keys, and exports spend and expiry as Prometheus metrics.
 
-DeepInfra is read only. [Provider support](Provider-Support) shows what works for each provider.
+[Provider support](Provider-Support) shows what works for each provider.
 
 To start, copy [`examples/inventory`](https://github.com/hatedabamboo/orkeys/tree/main/examples/inventory) and run `orkeys validate --repo <dir>`.
 [`examples/inventory/.github/workflows`](https://github.com/hatedabamboo/orkeys/tree/main/examples/inventory/.github/workflows) has GitHub Actions workflows for

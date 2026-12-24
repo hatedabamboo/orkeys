@@ -30,7 +30,7 @@ Providers do not have the same APIs, so orkeys cannot do the same things with ea
 | OpenAI | yes | no, metric only | no | yes | yes |
 | ElevenLabs | yes, for one service account | yes, in credits | yes | yes | yes, from credits |
 | fal.ai | no, a person makes the key | no, metric only | no | by hand, orkeys revokes the old key | yes, an estimate |
-| DeepInfra | no, read only | read only | no | no | yes, this month |
+| DeepInfra | yes | no, metric only; set in the dashboard | no, dashboard only | yes | yes, this month |
 | Gemini (Google AI Studio) | yes, in one Google Cloud project | no, metric only | no | yes | no, last use only |
 
 Vendors without a key API: a provider of type `void`. orkeys tracks the expiry and delivers the value that a person

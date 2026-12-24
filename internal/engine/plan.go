@@ -277,6 +277,12 @@ func (e *Engine) plan(ctx context.Context) (*Plan, map[string][]provider.Key, er
 			a := act
 			a.Type, a.Current, a.Detail = ActDisable, cur, "disabled: true in the manifest"
 			plan.Actions = append(plan.Actions, a)
+		case !k.Disabled && cur.Disabled && e.Inv.Policy.TrackDisabled && !caps.Disable:
+			// DeepInfra disables keys only in its dashboard, and no API enables them.
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+				"%s: key %s is disabled at %s, and orkeys cannot enable %s keys; enable it at the provider or rotate the key",
+				k.Name, short(cur.ID), k.Provider, k.Provider))
+			toggle = false
 		case !k.Disabled && cur.Disabled && e.Inv.Policy.TrackDisabled:
 			a := act
 			a.Type, a.Current = ActEnable, cur

@@ -265,21 +265,17 @@ func (x *Exporter) render() []byte {
 		},
 		func(st *state.State, l []string, k *provider.Key) {
 			const help = "Limit at the provider in USD, per period (label reset)."
-			// A provider without a per-key limit does not enforce the budget, so there is no hard limit to show.
-			// A tracked key can have a limit that someone set at the provider.
-			p, ok := x.Providers[st.Provider]
-			if !st.TrackOnly && (!ok || !p.Caps().PerKeyLimit) {
-				return
-			}
-			// The value from the provider shows a limit that someone changed outside orkeys. No value means no
-			// limit: the key has no series, and the alerts for keys without a hard limit apply.
+			// The value from the provider shows a limit that someone changed outside orkeys, also a DeepInfra
+			// limit from the dashboard that orkeys cannot set. No value means no limit: the key has no series, and
+			// the alerts for keys without a hard limit apply.
 			if k != nil {
 				if k.LimitUSD != nil {
 					w.gauge("orkeys_key_hard_limit_usd", help, l, *k.LimitUSD)
 				}
 				return
 			}
-			if !st.TrackOnly {
+			// Without provider data, the budget is the hard limit only where orkeys sets it at the provider.
+			if p, ok := x.Providers[st.Provider]; ok && !st.TrackOnly && p.Caps().PerKeyLimit {
 				w.gauge("orkeys_key_hard_limit_usd", help, l, st.LimitUSD)
 			}
 		},

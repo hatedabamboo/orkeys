@@ -46,7 +46,7 @@ func setup(t *testing.T) *env {
 	}
 	v := &env{
 		or:     &fakeProvider{name: "openrouter", caps: provider.Caps{NativeExpiry: true, PerKeyLimit: true, LimitReset: true, LastUsed: true, Disable: true}},
-		di:     &fakeProvider{name: "deepinfra", caps: provider.Caps{PerKeyLimit: true, Scopes: true, Disable: true}},
+		di:     &fakeProvider{name: "deepinfra", caps: diCaps()},
 		store:  newStore(),
 		kube:   &fakeKube{},
 		events: &EventLog{},
@@ -728,29 +728,24 @@ func TestDisabledKeyOldState(t *testing.T) {
 	}
 }
 
-func TestDisableDeepInfraKey(t *testing.T) {
+func diCaps() provider.Caps {
+	info, _ := provider.Lookup("deepinfra")
+	return info.Caps
+}
+
+// DeepInfra disables keys only in its dashboard. plan cannot enable them, so it warns.
+func TestDeepInfraKeyDisabledAtProvider(t *testing.T) {
 	v := setup(t)
 	v.edit(t, "policy.yaml", "secrets: vault", "secrets: vault\ntrack_disabled: true")
 	v.apply(t)
-	f := "teams/chat-core/" + stagingKey + ".yaml"
-	v.edit(t, f, "ttl: 30d", "ttl: 30d\ndisabled: true")
-	if got := types(v.plan(t)); got != "disable:"+stagingKey {
+	v.di.keys[0].Disabled = true
+	p := v.plan(t)
+	if got := types(p); got != "" {
 		t.Fatalf("plan: %s", got)
 	}
-	v.apply(t)
-	if !v.di.keys[0].Disabled {
-		t.Fatal("deepinfra key not disabled")
-	}
-	if st, _ := v.store.GetState(context.Background(), stagingKey); !st.Disabled {
-		t.Fatal("disable must save disabled: true in the state")
-	}
-	if got := types(v.plan(t)); got != "" {
-		t.Fatalf("plan after disable: %s", got)
-	}
-	v.edit(t, f, "disabled: true", "")
-	v.apply(t)
-	if k := v.di.keys[0]; k.Disabled || k.LimitUSD == nil || *k.LimitUSD != 100 {
-		t.Fatalf("deepinfra key not enabled with its limit: %+v", k)
+	if !strings.Contains(strings.Join(p.Warnings, "\n"), stagingKey+": key ") ||
+		!strings.Contains(strings.Join(p.Warnings, "\n"), "orkeys cannot enable deepinfra keys") {
+		t.Fatalf("warnings: %v", p.Warnings)
 	}
 }
 

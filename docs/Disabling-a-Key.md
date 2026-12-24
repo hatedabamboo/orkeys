@@ -1,7 +1,7 @@
 Set `disabled: true` in the manifest to stop a key and keep its state and secret. `plan` shows `disable`, and `apply`
-disables the key at the provider (`key_disabled` event). OpenRouter and ElevenLabs have a disabled flag. DeepInfra has none, so orkeys
-sets the limit to 0. OpenAI and fal.ai have neither, so `validate` rejects `disabled: true` on their keys; delete the
-manifest to revoke the key. A new or imported key with `disabled: true` is disabled right after `apply` creates or adopts it.
+disables the key at the provider (`key_disabled` event). OpenRouter and ElevenLabs have a disabled flag. OpenAI, fal.ai
+and Gemini have none, and DeepInfra disables keys only in its dashboard, so `validate` rejects `disabled: true` on their
+keys; delete the manifest to revoke the key. A new or imported key with `disabled: true` is disabled right after `apply` creates or adopts it.
 
 A disabled key does not rotate, and `rotate --now` fails for it. `plan` does not change its limit, and `hygiene` does
 not report it as unused. An OpenRouter key still has its native expiry; after it expires, `plan` recreates it as a

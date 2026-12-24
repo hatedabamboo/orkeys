@@ -114,6 +114,32 @@ func TestMetricsWithoutProviderLimit(t *testing.T) {
 	}
 }
 
+// DeepInfra limits come from the dashboard. orkeys cannot set them, but they block the key.
+func TestMetricsDashboardLimit(t *testing.T) {
+	month, limit := 12.0, 40.0
+	x := &Exporter{
+		Store: states{
+			{Name: "prod-a-d", Provider: "deepinfra", KeyID: "t1", LimitUSD: 50, LimitReset: "monthly"},
+			{Name: "prod-a-e", Provider: "deepinfra", KeyID: "t2", LimitUSD: 50, LimitReset: "monthly"},
+		},
+		Providers: provider.Set{"deepinfra": &prov{keys: []provider.Key{
+			{ID: "t1", SpendMonthUSD: &month, LimitUSD: &limit, LimitReset: "monthly"},
+			{ID: "t2", SpendMonthUSD: &month},
+		}}},
+		Log: &strings.Builder{},
+	}
+	x.Poll(context.Background())
+	rec := httptest.NewRecorder()
+	x.ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	out := rec.Body.String()
+	if !strings.Contains(out, `orkeys_key_hard_limit_usd{name="prod-a-d"`) || !strings.Contains(out, `reset="monthly"} 40`) {
+		t.Errorf("want the dashboard limit as the hard limit:\n%s", out)
+	}
+	if strings.Contains(out, `orkeys_key_hard_limit_usd{name="prod-a-e"`) {
+		t.Errorf("no hard limit for a key without a dashboard limit:\n%s", out)
+	}
+}
+
 func TestMetricsTrackedKey(t *testing.T) {
 	month, limit := 12.0, 30.0
 	x := &Exporter{

@@ -156,9 +156,11 @@ Ask the user for facts you cannot find: the team, the env, the provider, the lim
   `scopes` are not allowed except with `track_only: true`. orkeys revokes the old key at fal.ai after a rotation.
 - A `gemini` provider has no per-key limit, expiry or disabled flag. Its keys allow no `disabled` and no `scopes`,
   `budget` is only a metric, and `name` has at most 54 characters. A deleted key stays at Google for 30 days.
+- A `deepinfra` provider sets limits and disables keys only in its dashboard. Its keys allow no `disabled`, `budget`
+  is only a metric, and `scopes` must not have `unrestricted` or `account_api_key`.
 - `track_only: true` (on the key, or in the provider `options`) needs `import` and a monthly `budget.reset`, and
-  allows no `secret`, `consumers` or `disabled`. Use it for keys that orkeys must not change, for example DeepInfra
-  keys. Read the provider `options` in `policy.yaml`: a key without `track_only` uses the provider value.
+  allows no `secret`, `consumers` or `disabled`. Use it for keys that orkeys must not change, for example keys that
+  another tool rotates. Read the provider `options` in `policy.yaml`: a key without `track_only` uses the provider value.
 - Unknown fields are errors. Do not add fields that `docs/` does not list.
 - Never put a key value in a manifest.
 

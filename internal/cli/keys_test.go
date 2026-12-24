@@ -40,3 +40,27 @@ func TestKeysCommands(t *testing.T) {
 		t.Fatalf("unknown provider: %v", err)
 	}
 }
+
+func TestKeysCreateLimitWithoutPerKeyLimit(t *testing.T) {
+	f := &fakeDIServer{limits: map[string]any{}}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+
+	repo := t.TempDir()
+	policy := "kinds:\n  production: {ttl: 30d}\nproviders:\n  dix: {kind: deepinfra, base_url: " + srv.URL + "}\nstate: s3://b/state\n"
+	if err := os.WriteFile(filepath.Join(repo, "policy.yaml"), []byte(policy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ORKEYS_DIX_KEY", "test-token")
+
+	_, err := run(t, srv, "keys", "create", "-p", "dix", "--repo", repo, "--name", "tmp", "--limit", "5", "-q")
+	if err == nil || !strings.Contains(err.Error(), "deepinfra has no per-key limit") {
+		t.Fatalf("create with --limit: %v", err)
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("a refused create must not call the API: %v", f.calls)
+	}
+	if out, err := run(t, srv, "keys", "create", "-p", "dix", "--repo", repo, "--name", "tmp", "-q"); err != nil || strings.TrimSpace(out) != "sk-di-secret" {
+		t.Fatalf("create: %v, %q", err, out)
+	}
+}
