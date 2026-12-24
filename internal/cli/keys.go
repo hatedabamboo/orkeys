@@ -30,7 +30,8 @@ apply and rotate do not know about keys made here, and show them as unmanaged.
 
 Commands that take <key> accept a key ID or an exact key name.`,
 		Example: `  orkeys keys list -p openrouter
-  orkeys keys create -p deepinfra --name scratch --limit 5
+  orkeys keys create -p openrouter --name scratch --limit 5
+  orkeys keys create -p deepinfra --name scratch --scopes inference
   orkeys keys delete -p openrouter scratch`,
 		Args: cobra.NoArgs,
 	}
@@ -163,6 +164,9 @@ func (a *app) keysCreateCmd(get getProvider) *cobra.Command {
 			}
 			spec := provider.Spec{Name: name, Scopes: scopes, LimitReset: reset}
 			if cmd.Flags().Changed("limit") {
+				if !p.Caps().PerKeyLimit {
+					return fmt.Errorf("--limit: %s has no per-key limit that orkeys can set", p.Name())
+				}
 				spec.LimitUSD = &limit
 			}
 			if expires != "" {

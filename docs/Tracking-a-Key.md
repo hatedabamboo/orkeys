@@ -5,8 +5,8 @@ Limits:
 - `budget.reset` must be `monthly`. DeepInfra reports spend only for the current month.
 - `validate` rejects `secret`, `consumers` and `disabled: true` on a tracked key. `import` is required.
 
-Use `track_only: true` for a key that orkeys cannot or must not manage, for example a DeepInfra key or a key that
-another tool rotates. orkeys keeps a state entry with the key ID, team, env, service, channels and budget. The
+Use `track_only: true` for a key that orkeys cannot or must not manage, for example a key that another tool rotates
+or a key of another team. orkeys keeps a state entry with the key ID, team, env, service, channels and budget. The
 exporter then shows the key metrics with the team labels, so the spend and budget alert rules work for it. It shows
 `orkeys_key_track_only 1` for the key. Alert rules use this series to tell a tracked key from a managed key.
 

@@ -2,7 +2,7 @@ Inventory mode manages keys of all providers from a git repository of YAML manif
 providers, a secrets store and Kubernetes match the manifests, rotates keys before they expire, issues short-lived
 self-service keys, and exports spend and expiry as Prometheus metrics.
 
-DeepInfra is read only. [Provider support](Provider-Support) shows what works for each provider.
+[Provider support](Provider-Support) shows what works for each provider.
 
 To start, copy [`examples/inventory`](https://github.com/hatedabamboo/orkeys/tree/main/examples/inventory) and run `orkeys validate --repo <dir>`.
 [`examples/inventory/.github/workflows`](https://github.com/hatedabamboo/orkeys/tree/main/examples/inventory/.github/workflows) has GitHub Actions workflows for
@@ -24,7 +24,7 @@ To start, copy [`examples/inventory`](https://github.com/hatedabamboo/orkeys/tre
 | `orkeys issued` | List active requested keys with owner, purpose, spend and expiry. Filters: `--team`, `--owner`, `--kind`. `--markdown` for a table |
 | `orkeys revoke <name>...` | **Revokes keys.** Revoke requested keys before they expire: deletes the provider key, the secret fields and the GitHub secrets, and removes the state. Optional `--reason`. Asks for confirmation; `--yes` in scripts |
 | `orkeys state [name]` | List the keys in the state store with source, owner, key ID, limit, expiry and rotation. Filters: `--team`, `--kind`, `--owner`, `--provider`, `--source`. With a name, print that state entry as JSON. Needs no management keys |
-| `orkeys import` | Print a manifest with an `import` block for each provider key that orkeys does not manage. `--track-only`: print manifests with `track_only: true` and no `secret` |
+| `orkeys import` | Print a manifest with an `import` block for each provider key that orkeys does not manage. Fills in `name`, `env`, `kind`, `scopes` and the team when the key and `policy.yaml` give them. `--track-only`: print manifests with `track_only: true` and no `secret` |
 | `orkeys hygiene` | **Changes keys** unless you pass `--dry-run`: revokes keys of people who left the GitHub org, lists unused keys |
 | `orkeys unlock [id]` | Show the state lock, or remove it by ID after a crashed run |
 | `orkeys exporter` | Serve spend, limits, expiry and rotation state as Prometheus metrics |
@@ -43,7 +43,7 @@ Global flags for inventory commands:
 
 ### Apply safety
 
-- `apply` refuses a plan that revokes more than `max_deletes` keys (default 3), before it changes anything. A
+- `apply` refuses a plan that revokes or forgets more than `max_deletes` keys (default 3), before it changes anything. A
   checkout of the wrong branch or a missing `teams/` directory shows every key as removed. Check the plan, then run
   `apply --allow-deletes <n>`. `plan` shows a warning for such a plan.
 - `plan --out plan.json` saves the plan with a fingerprint of its actions. `apply --plan plan.json` makes a new plan

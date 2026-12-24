@@ -153,15 +153,11 @@ type memDeepInfra struct {
 	mu     sync.Mutex
 	n      int
 	tokens []map[string]any
-	limits map[string]any
 }
 
 func (f *memDeepInfra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.limits == nil {
-		f.limits = map[string]any{}
-	}
 	id, one := strings.CutPrefix(r.URL.Path, "/v1/api-tokens/id/")
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/api-tokens":
@@ -171,7 +167,7 @@ func (f *memDeepInfra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/payment/key-limits":
 		out := []map[string]any{}
 		for _, t := range f.tokens {
-			out = append(out, map[string]any{"token_id": t["token_id"], "name": t["name"], "limit": f.limits[t["token_id"].(string)], "spend": 0})
+			out = append(out, map[string]any{"token_id": t["token_id"], "name": t["name"], "limit": nil, "spend": 0})
 		}
 		writeJSON(w, out)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/api-tokens":
@@ -181,8 +177,8 @@ func (f *memDeepInfra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.tokens = append(f.tokens, t)
 		writeJSON(w, map[string]any{"token_id": t["token_id"], "name": t["name"], "created_at": t["created_at"], "token": "sk-di-" + t["token_id"].(string)})
 	case r.Method == http.MethodPost && r.URL.Path == "/payment/key-limits":
-		in := decode(r)
-		f.limits[in["token_id"].(string)] = in["limit"]
+		w.WriteHeader(http.StatusForbidden)
+		writeJSON(w, map[string]any{"detail": map[string]any{"error": "this endpoint requires a dashboard login, not an api key"}})
 	case one && r.Method == http.MethodDelete:
 		for i, t := range f.tokens {
 			if t["token_id"] == id {

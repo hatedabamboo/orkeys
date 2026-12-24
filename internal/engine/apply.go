@@ -27,7 +27,7 @@ func (e *Engine) Apply(ctx context.Context, plan *Plan, opt ApplyOptions) error 
 		return err
 	}
 	if n, limit := plan.Deletes(), max(e.Inv.Policy.DeleteLimit(), opt.AllowDeletes); n > limit {
-		return fmt.Errorf("plan revokes %d keys, more than the limit %d: check the plan, then run apply --allow-deletes %d", n, limit, n)
+		return fmt.Errorf("plan revokes or forgets %d keys, more than the limit %d: check the plan, then run apply --allow-deletes %d", n, limit, n)
 	}
 	e.debug(ctx, "apply", "actions", len(plan.Actions), "deletes", plan.Deletes(), "fingerprint", plan.Fingerprint)
 	var errs []error
@@ -131,6 +131,9 @@ func (e *Engine) applyOne(ctx context.Context, a Action) error {
 	case ActDelete:
 		return e.remove(ctx, a.State, "manifest removed")
 
+	case ActForget:
+		return e.remove(ctx, a.State, "provider "+a.State.Provider+" is not in policy.yaml")
+
 	case ActRegister:
 		return e.register(ctx, a.Key)
 
@@ -167,8 +170,9 @@ func (e *Engine) remove(ctx context.Context, st *state.State, reason string) err
 			return err
 		}
 	}
-	// orkeys cannot revoke a void key. voidRemoved tells a person to do it.
-	manual := e.manual(st.Provider)
+	// orkeys cannot revoke a void key or a key of a provider that is gone from policy.yaml. voidRemoved tells a
+	// person to do it.
+	manual := e.manual(st.Provider) || !e.Inv.Policy.HasProvider(st.Provider)
 	var errs []error
 	seen := map[string]bool{}
 	for _, id := range st.KnownIDs() {

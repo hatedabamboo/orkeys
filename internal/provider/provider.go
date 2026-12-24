@@ -65,6 +65,8 @@ type Key struct {
 	// OpenAI spend comes from the costs endpoint and is hours late. fal.ai spend is an estimate.
 	// Nil means no usage data.
 	UsageUSD *float64
+	// Scopes are the scopes or permissions of the key, for providers that list them.
+	Scopes []string
 }
 
 type Spec struct {

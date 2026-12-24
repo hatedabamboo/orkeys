@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func setup(t *testing.T) *env {
 	}
 	v := &env{
 		or:     &fakeProvider{name: "openrouter", caps: provider.Caps{NativeExpiry: true, PerKeyLimit: true, LimitReset: true, LastUsed: true, Disable: true}},
-		di:     &fakeProvider{name: "deepinfra", caps: provider.Caps{PerKeyLimit: true, Scopes: true, Disable: true}},
+		di:     &fakeProvider{name: "deepinfra", caps: diCaps()},
 		store:  newStore(),
 		kube:   &fakeKube{},
 		events: &EventLog{},
@@ -194,6 +195,54 @@ func TestUnmanagedAndImportCandidates(t *testing.T) {
 	c, err := v.e.Import(context.Background())
 	if err != nil || len(c) != 1 || c[0].Key.ID != "zzz" || c[0].Provider != "openrouter" {
 		t.Fatalf("import %+v %v", c, err)
+	}
+}
+
+func TestImportSuggestsManifestFields(t *testing.T) {
+	v := setup(t)
+	v.apply(t)
+	if err := os.MkdirAll(filepath.Join(v.root, "teams/chat"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	team, _ := os.ReadFile(filepath.Join(v.root, "teams/chat-core/team.yaml"))
+	team = []byte(strings.Replace(string(team), "team: chat-core", "team: chat", 1))
+	if err := os.WriteFile(filepath.Join(v.root, "teams/chat/team.yaml"), team, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	v.reload(t)
+	v.or.keys = append(v.or.keys,
+		provider.Key{ID: "k1", Name: "staging-chat-core-search.20261101"}, // the longest prefix: team chat-core
+		provider.Key{ID: "k2", Name: "rogue"},                             // no env and team prefix
+		provider.Key{ID: "k3", Name: prodKey + ".20261101"},               // the name of a manifest
+		provider.Key{ID: "k4", Name: "dev-chat-x"},                        // team chat
+		provider.Key{ID: "k5", Name: "dev-chat-core-y.20261101"},          // two keys with one name
+		provider.Key{ID: "k6", Name: "dev-chat-core-y.20261201"},
+	)
+	c, err := v.e.Import(context.Background())
+	if err != nil || len(c) != 6 {
+		t.Fatalf("import %+v %v", c, err)
+	}
+	got := map[string]string{}
+	for _, x := range c {
+		got[x.Key.ID] = strings.Join([]string{x.Name, x.Team, x.Env, x.Kind}, "|")
+	}
+	want := map[string]string{
+		"k1": "staging-chat-core-search|chat-core|staging|production",
+		"k2": "|||production",
+		"k3": "|||production",
+		"k4": "dev-chat-x|chat|dev|production",
+		"k5": "|||production",
+		"k6": "|||production",
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("%s: got %q, want %q", id, got[id], w)
+		}
+	}
+	for in, want := range map[string]string{"a.20261101": "a", "a.2026": "a.2026", "a.2026110x": "a.2026110x", ".20261101": ".20261101"} {
+		if got := undated(in); got != want {
+			t.Errorf("undated(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 
@@ -728,29 +777,73 @@ func TestDisabledKeyOldState(t *testing.T) {
 	}
 }
 
-func TestDisableDeepInfraKey(t *testing.T) {
+func diCaps() provider.Caps {
+	info, _ := provider.Lookup("deepinfra")
+	return info.Caps
+}
+
+// DeepInfra disables keys only in its dashboard. plan cannot enable them, so it warns.
+func TestDeepInfraKeyDisabledAtProvider(t *testing.T) {
 	v := setup(t)
 	v.edit(t, "policy.yaml", "secrets: vault", "secrets: vault\ntrack_disabled: true")
 	v.apply(t)
-	f := "teams/chat-core/" + stagingKey + ".yaml"
-	v.edit(t, f, "ttl: 30d", "ttl: 30d\ndisabled: true")
-	if got := types(v.plan(t)); got != "disable:"+stagingKey {
+	v.di.keys[0].Disabled = true
+	p := v.plan(t)
+	if got := types(p); got != "" {
 		t.Fatalf("plan: %s", got)
 	}
-	v.apply(t)
-	if !v.di.keys[0].Disabled {
-		t.Fatal("deepinfra key not disabled")
+	if !strings.Contains(strings.Join(p.Warnings, "\n"), stagingKey+": key ") ||
+		!strings.Contains(strings.Join(p.Warnings, "\n"), "orkeys cannot enable deepinfra keys") {
+		t.Fatalf("warnings: %v", p.Warnings)
 	}
-	if st, _ := v.store.GetState(context.Background(), stagingKey); !st.Disabled {
-		t.Fatal("disable must save disabled: true in the state")
+}
+
+// A provider removed from policy.yaml has no management key. plan forgets its keys: it deletes their secrets and
+// state, and a person revokes the keys. Before, apply failed with "provider is not configured".
+func TestProviderRemovedFromPolicy(t *testing.T) {
+	v := setup(t)
+	v.apply(t)
+	if _, err := v.request(t, Request{User: "jdoe", Kind: "personal", Provider: "deepinfra", Purpose: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(v.root, "teams/chat-core/"+stagingKey+".yaml")); err != nil {
+		t.Fatal(err)
+	}
+	pol, _ := os.ReadFile(filepath.Join(v.root, "policy.yaml"))
+	pol = []byte(strings.ReplaceAll(string(pol), "providers: [openrouter, deepinfra]", "providers: [openrouter]"))
+	pol = []byte(strings.Replace(string(pol), "  deepinfra:\n    management_key: kv/orkeys/providers/deepinfra\n", "", 1))
+	if err := os.WriteFile(filepath.Join(v.root, "policy.yaml"), pol, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	delete(v.e.Providers, "deepinfra")
+	v.reload(t)
+	keys := len(v.di.keys)
+
+	if err := v.rotate(t, RotateOptions{}); err != nil {
+		t.Fatalf("rotate before apply: %v", err)
+	}
+	p := v.plan(t)
+	var forgets []string
+	for _, a := range p.Actions {
+		if a.Type == ActForget {
+			forgets = append(forgets, a.Name+": "+a.Detail)
+		}
+	}
+	if len(forgets) != 2 || p.Deletes() != 2 || !strings.Contains(forgets[0]+forgets[1], "at deepinfra by hand") {
+		t.Fatalf("plan: %s %v", types(p), forgets)
+	}
+	v.apply(t)
+	if states, _ := v.store.ListStates(context.Background()); slices.ContainsFunc(states, func(st *state.State) bool { return st.Provider == "deepinfra" }) {
+		t.Fatal("deepinfra state left after apply")
+	}
+	if _, err := v.store.Read(context.Background(), "kv/llm/staging/chat-core/evals"); err == nil {
+		t.Fatal("secret of the forgotten key not deleted")
+	}
+	if len(v.di.keys) != keys || !v.events.Has(EventRevokeByHand, "provider deepinfra is not in policy.yaml") {
+		t.Fatalf("keys at the provider %d -> %d; events %+v", keys, len(v.di.keys), v.events)
 	}
 	if got := types(v.plan(t)); got != "" {
-		t.Fatalf("plan after disable: %s", got)
-	}
-	v.edit(t, f, "disabled: true", "")
-	v.apply(t)
-	if k := v.di.keys[0]; k.Disabled || k.LimitUSD == nil || *k.LimitUSD != 100 {
-		t.Fatalf("deepinfra key not enabled with its limit: %+v", k)
+		t.Fatalf("plan after apply: %s", got)
 	}
 }
 

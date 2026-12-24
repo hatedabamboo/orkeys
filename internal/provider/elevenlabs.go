@@ -121,6 +121,7 @@ func (e *elevenLabs) List(ctx context.Context) ([]Key, error) {
 			CreatedAt: k.Created(),
 			ExpiresAt: k.Expires(),
 			LimitUSD:  e.usd(k.CharacterLimit),
+			Scopes:    k.Permissions,
 		}
 		if pk.LimitUSD != nil {
 			pk.LimitReset = "monthly"

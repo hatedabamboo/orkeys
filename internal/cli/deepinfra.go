@@ -8,10 +8,12 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/hatedabamboo/orkeys/internal/deepinfra"
+	"github.com/hatedabamboo/orkeys/internal/provider"
 	"github.com/hatedabamboo/orkeys/internal/values"
 )
 
@@ -30,21 +32,21 @@ func (a *app) deepinfraCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "deepinfra",
 		Aliases: []string{"di"},
-		Short:   "Show DeepInfra API tokens with limit and spend",
-		Long: `Show DeepInfra API tokens with their monthly limit and spend.
+		Short:   "Manage DeepInfra API tokens",
+		Long: `List, create, change the scopes of and delete DeepInfra API tokens.
 
-DeepInfra allows creating, deleting and limiting tokens only with a dashboard login. With an API key, the write
-commands (create, update, disable, delete, scopes) fail with 401.
+DeepInfra sets limits and disables or enables tokens only with a dashboard login. No API key can do it.
 
 Environment:
-  ` + EnvDIKey + `    API token that can manage tokens (required)
+  ` + EnvDIKey + `    API token (required). list and get need billing:read and account_api_key:read; create,
+                       update and delete need account_api_key
   ` + EnvDIBase + `   API base URL (default ` + deepinfra.DefaultBaseURL + `)
 
 Commands that take <token> accept a token ID or an exact token name.`,
 		Args: cobra.NoArgs,
 	}
 	cmd.PersistentFlags().StringVar(&a.diBaseURL, "base-url", envOr(EnvDIBase, deepinfra.DefaultBaseURL), "API base URL (env "+EnvDIBase+")")
-	cmd.AddCommand(a.diListCmd(), a.diGetCmd(), a.diCreateCmd(), a.diUpdateCmd(), a.diDisableCmd(), a.diDeleteCmd(), a.diScopesCmd())
+	cmd.AddCommand(a.diListCmd(), a.diGetCmd(), a.diCreateCmd(), a.diUpdateCmd(), a.diDeleteCmd(), a.diScopesCmd())
 	return cmd
 }
 
@@ -118,10 +120,7 @@ func (a *app) writeDITokens(w io.Writer, tokens []diToken) error {
 		fmt.Fprintln(tw, "ID\tNAME\tSTATUS\tLIMIT\tSPEND\tCREATED")
 	}
 	for _, t := range tokens {
-		status := "active"
-		if t.Limit != nil && *t.Limit == 0 {
-			status = "blocked"
-		}
+		status := t.status()
 		created := "-"
 		if t.CreatedAt > 0 {
 			created = t.Created().Format("2006-01-02 15:04")
@@ -136,21 +135,40 @@ func (a *app) writeDITokens(w io.Writer, tokens []diToken) error {
 	return tw.Flush()
 }
 
+func (t diToken) status() string {
+	switch {
+	case t.Disabled:
+		return "disabled"
+	case t.Limit != nil && *t.Limit == 0:
+		return "blocked"
+	}
+	return "active"
+}
+
 func (a *app) writeDIToken(w io.Writer, t diToken) error {
 	if a.output == "json" {
 		return printJSON(w, t)
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	for _, row := range [][2]string{
+	rows := [][2]string{
 		{"ID", t.TokenID},
 		{"Name", t.Name},
+		{"Status", t.status()},
 		{"Limit (monthly)", values.USDPtr(t.Limit)},
 		{"Spend (this month)", values.USDPtr(t.Spend)},
 		{"Scopes", strings.Join(t.Scopes, ", ")},
 		{"Allowed IPs", strings.Join(t.AllowedIPs, ", ")},
 		{"Display", t.Prefix + "..." + t.Fragment},
 		{"Created", t.Created().Format("2006-01-02 15:04")},
-	} {
+	}
+	for _, e := range t.StatusEvents {
+		v := fmt.Sprintf("%s %s by %s", time.Unix(e.At, 0).UTC().Format("2006-01-02 15:04"), e.Action, e.By)
+		if e.Reason != "" {
+			v += ": " + e.Reason
+		}
+		rows = append(rows, [2]string{"Status change", v})
+	}
+	for _, row := range rows {
 		fmt.Fprintf(tw, "%s:\t%s\n", row[0], row[1])
 	}
 	return tw.Flush()
@@ -201,56 +219,42 @@ func (a *app) diGetCmd() *cobra.Command {
 
 func (a *app) diCreateCmd() *cobra.Command {
 	var (
-		name, limit string
-		scopes      []string
-		quiet       bool
+		name   string
+		scopes []string
+		quiet  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "create",
-		Short: "Create a token (the secret is shown only once)",
-		Example: `  orkeys di create --name ci --limit 20
-  KEY=$(orkeys di create --name tmp --scopes inference,models -q)`,
+		Short: "Create a token without a limit (the secret is shown only once)",
+		Example: `  orkeys di create --name ci
+  KEY=$(orkeys di create --name tmp --scopes inference,models:read -q)`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if strings.TrimSpace(name) == "" {
 				return errors.New("--name is required")
 			}
+			if err := diScopes(scopes); err != nil {
+				return err
+			}
 			c, err := a.diClient()
 			if err != nil {
 				return err
 			}
-			var lim *float64
-			if cmd.Flags().Changed("limit") {
-				v, err := values.ParseLimit(limit)
-				if err != nil {
-					return err
-				}
-				lim = v.Ptr()
-			}
-			ctx := cmd.Context()
-			t, err := c.CreateToken(ctx, name, scopes)
+			t, err := c.CreateToken(cmd.Context(), name, scopes)
 			if err != nil {
 				return err
-			}
-			if lim != nil {
-				if err := c.SetKeyLimit(ctx, t.TokenID, lim); err != nil {
-					if derr := c.DeleteToken(ctx, t.TokenID); derr != nil {
-						return fmt.Errorf("set limit: %w; delete new token %s also failed: %w", err, t.TokenID, derr)
-					}
-					return fmt.Errorf("set limit (new token deleted): %w", err)
-				}
 			}
 			switch {
 			case quiet:
 				fmt.Println(t.Secret)
 			case a.output == "json":
-				return printJSON(os.Stdout, map[string]any{"token": diToken{Token: t.Token, Limit: lim}, "key": t.Secret})
+				return printJSON(os.Stdout, map[string]any{"token": diToken{Token: t.Token}, "key": t.Secret})
 			default:
-				if err := a.writeDIToken(os.Stdout, diToken{Token: t.Token, Limit: lim}); err != nil {
+				if err := a.writeDIToken(os.Stdout, diToken{Token: t.Token}); err != nil {
 					return err
 				}
 				fmt.Printf("\nKey: %s\n", t.Secret)
-				fmt.Fprintln(os.Stderr, "NOTE: save this key now. DeepInfra does not show it again.")
+				fmt.Fprintln(os.Stderr, "NOTE: save this key now. DeepInfra does not show it again. Set a limit in the DeepInfra dashboard.")
 			}
 			return nil
 		},
@@ -258,26 +262,23 @@ func (a *app) diCreateCmd() *cobra.Command {
 	f := cmd.Flags()
 	f.StringVarP(&name, "name", "n", "", "token name (required)")
 	f.StringSliceVar(&scopes, "scopes", []string{"inference"}, "scopes (see `orkeys di scopes`)")
-	f.StringVar(&limit, "limit", "", "monthly limit in USD, or \"none\"")
 	f.BoolVarP(&quiet, "quiet", "q", false, "print only the secret key")
 	return cmd
 }
 
 func (a *app) diUpdateCmd() *cobra.Command {
-	var (
-		limit  string
-		scopes []string
-	)
+	var scopes []string
 	cmd := &cobra.Command{
-		Use:   "update <token>",
-		Short: "Change the monthly limit or the scopes of a token",
-		Example: `  orkeys di update ci --limit 50
-  orkeys di update ci --limit none --scopes inference,models`,
-		Args: cobra.ExactArgs(1),
+		Use:     "update <token>",
+		Short:   "Replace the scopes of a token",
+		Example: `  orkeys di update ci --scopes inference,models:read`,
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			f := cmd.Flags()
-			if !f.Changed("limit") && !f.Changed("scopes") {
-				return errors.New("nothing to change: pass --limit or --scopes")
+			if !cmd.Flags().Changed("scopes") {
+				return errors.New("nothing to change: pass --scopes")
+			}
+			if err := diScopes(scopes); err != nil {
+				return err
 			}
 			c, err := a.diClient()
 			if err != nil {
@@ -292,66 +293,28 @@ func (a *app) diUpdateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if f.Changed("scopes") {
-				nt, err := c.UpdateScopes(ctx, t.TokenID, scopes)
-				if err != nil {
-					return err
-				}
-				t.Token = *nt
+			nt, err := c.UpdateScopes(ctx, t.TokenID, scopes)
+			if err != nil {
+				return err
 			}
-			if f.Changed("limit") {
-				v, err := values.ParseLimit(limit)
-				if err != nil {
-					return err
-				}
-				if err := c.SetKeyLimit(ctx, t.TokenID, v.Ptr()); err != nil {
-					return err
-				}
-				t.Limit = v.Ptr()
-			}
+			t.Token = *nt
 			return a.writeDIToken(os.Stdout, *t)
 		},
 	}
-	cmd.Flags().StringVar(&limit, "limit", "", "monthly limit in USD; 0 blocks the token; \"none\" removes the limit")
-	cmd.Flags().StringSliceVar(&scopes, "scopes", nil, "replace the scopes")
+	cmd.Flags().StringSliceVar(&scopes, "scopes", nil, "replace the scopes (see `orkeys di scopes`)")
 	return cmd
 }
 
-func (a *app) diDisableCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "disable <token>...",
-		Short: "Block tokens (sets the monthly limit to 0; undo with update --limit)",
-		Args:  cobra.MinimumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := a.diClient()
-			if err != nil {
-				return err
-			}
-			ctx := cmd.Context()
-			tokens, err := diList(ctx, c)
-			if err != nil {
-				return err
-			}
-			zero := 0.0
-			var failed int
-			for _, ref := range args {
-				t, err := diResolve(tokens, ref)
-				if err == nil {
-					err = c.SetKeyLimit(ctx, t.TokenID, &zero)
-				}
-				if err != nil {
-					failed++
-					fmt.Fprintf(os.Stderr, "orkeys: %s: %v\n", ref, err)
-					continue
-				}
-				fmt.Printf("disabled %s (%s)\n", t.Name, t.TokenID)
-			}
-			if failed > 0 {
-				return fmt.Errorf("%d of %d failed", failed, len(args))
-			}
-			return nil
-		},
+// diScopes checks scopes with the same rules as inventory mode.
+func diScopes(scopes []string) error {
+	if len(scopes) == 0 {
+		return errors.New("--scopes: at least one scope is required")
 	}
+	info, _ := provider.Lookup("deepinfra")
+	if err := info.CheckScopes(scopes); err != nil {
+		return fmt.Errorf("--scopes: %w", err)
+	}
+	return nil
 }
 
 func (a *app) diDeleteCmd() *cobra.Command {
@@ -421,18 +384,28 @@ func (a *app) diScopesCmd() *cobra.Command {
 				return err
 			}
 			scopes, err := c.Scopes(cmd.Context())
-			if err != nil {
+			if deepinfra.IsForbidden(err) {
+				fmt.Fprintln(os.Stderr, "note: DeepInfra does not list scopes to API keys; showing the scopes of the API schema")
+				scopes = deepinfra.KnownScopes
+			} else if err != nil {
 				return err
 			}
 			if a.output == "json" {
 				return printJSON(os.Stdout, scopes)
 			}
 			for _, s := range scopes {
-				def := ""
+				var notes []string
 				if s.IsDefault {
-					def = " (default)"
+					notes = append(notes, "default in the dashboard")
 				}
-				fmt.Printf("%s%s\n", s.Name, def)
+				if s.IsSensitive {
+					notes = append(notes, "sensitive: no API key can grant it")
+				}
+				if len(notes) > 0 {
+					fmt.Printf("%s (%s)\n", s.Name, strings.Join(notes, "; "))
+				} else {
+					fmt.Println(s.Name)
+				}
 			}
 			return nil
 		},

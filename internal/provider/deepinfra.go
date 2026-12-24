@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -25,7 +24,9 @@ func newDeepInfra(c Config) *deepInfra {
 func (d *deepInfra) Name() string   { return "deepinfra" }
 func (d *deepInfra) SelfID() string { return d.selfID }
 
-var deepInfraCaps = Caps{PerKeyLimit: true, Scopes: true, Disable: true}
+// DeepInfra sets limits and disables tokens only with a dashboard login. List reports both, so a limit or a disable
+// made in the dashboard shows in plan and in the exporter.
+var deepInfraCaps = Caps{Scopes: true}
 
 func (d *deepInfra) Caps() Caps { return deepInfraCaps }
 
@@ -46,7 +47,7 @@ func (d *deepInfra) List(ctx context.Context) ([]Key, error) {
 	}
 	out := make([]Key, 0, len(tokens))
 	for _, t := range tokens {
-		k := Key{ID: t.TokenID, Name: t.Name}
+		k := Key{ID: t.TokenID, Name: t.Name, Disabled: t.Disabled, Scopes: t.Scopes}
 		if t.CreatedAt > 0 {
 			k.CreatedAt = t.Created()
 		}
@@ -54,7 +55,8 @@ func (d *deepInfra) List(ctx context.Context) ([]Key, error) {
 			k.LimitUSD = l.Limit
 			k.SpendMonthUSD = l.Spend
 			k.UsageUSD = l.Spend
-			k.Disabled = l.Limit != nil && *l.Limit == 0
+			// A limit of 0 refuses all requests.
+			k.Disabled = k.Disabled || l.Limit != nil && *l.Limit == 0
 			if l.Limit != nil {
 				k.LimitReset = "monthly"
 			}
@@ -64,6 +66,7 @@ func (d *deepInfra) List(ctx context.Context) ([]Key, error) {
 	return out, nil
 }
 
+// Create makes a token without a limit. The budget is only a metric: DeepInfra refuses limit changes from API keys.
 func (d *deepInfra) Create(ctx context.Context, s Spec) (Key, string, error) {
 	scopes := s.Scopes
 	if len(scopes) == 0 {
@@ -73,37 +76,16 @@ func (d *deepInfra) Create(ctx context.Context, s Spec) (Key, string, error) {
 	if err != nil {
 		return Key{}, "", err
 	}
-	if s.LimitUSD != nil {
-		if err := d.c.SetKeyLimit(ctx, t.TokenID, s.LimitUSD); err != nil {
-			dctx, cancel := detached(ctx)
-			defer cancel()
-			if derr := d.c.DeleteToken(dctx, t.TokenID); derr != nil {
-				return Key{}, "", fmt.Errorf("set limit: %w; delete new token %s also failed: %w", err, t.TokenID, derr)
-			}
-			return Key{}, "", fmt.Errorf("set limit (new token deleted): %w", err)
-		}
-	}
-	return Key{ID: t.TokenID, Name: t.Name, CreatedAt: t.Created(), LimitUSD: s.LimitUSD}, t.Secret, nil
+	return Key{ID: t.TokenID, Name: t.Name, CreatedAt: t.Created()}, t.Secret, nil
 }
 
-func (d *deepInfra) SetLimit(ctx context.Context, id string, limit *float64, _ string) error {
-	return d.c.SetKeyLimit(ctx, id, limit)
-}
-
-func (d *deepInfra) Disable(ctx context.Context, id string) error {
-	zero := 0.0
-	return d.c.SetKeyLimit(ctx, id, &zero)
-}
-
-// Enable sets the limit again. A DeepInfra key is disabled by a limit of 0. With a nil limit, the key has none.
-func (d *deepInfra) Enable(ctx context.Context, id string, limit *float64, _ string) error {
-	return d.c.SetKeyLimit(ctx, id, limit)
-}
-
-// checkDeepInfraScopes refuses unrestricted. An unrestricted key can manage keys and payments.
+// checkDeepInfraScopes refuses unrestricted and account_api_key. An unrestricted key has every non-sensitive scope,
+// also scopes that DeepInfra adds later. An account_api_key key manages keys, and no API key can grant it.
 func checkDeepInfraScopes(scopes []string) error {
-	if slices.Contains(scopes, "unrestricted") {
-		return errors.New("unrestricted is not allowed")
+	for _, s := range []string{"unrestricted", "account_api_key"} {
+		if slices.Contains(scopes, s) {
+			return fmt.Errorf("%s is not allowed", s)
+		}
 	}
 	return nil
 }

@@ -16,7 +16,7 @@
 | `github.org` | | Org for owner checks in `hygiene` and for team members from GitHub teams |
 | `github.api_url`, `github.keys_url` | `https://api.github.com`, `https://github.com` | For GitHub Enterprise |
 | `track_disabled` | `false` | `true`: `plan` also enables manifest keys that are disabled at the provider but not in the manifest. See [Disabling a key](Disabling-a-Key) |
-| `max_deletes` | `3` | Most keys that one `apply` revokes because their manifests are gone. `apply --allow-deletes <n>` raises it for one run. See [Apply safety](Inventory-Mode#apply-safety) |
+| `max_deletes` | `3` | Most keys that one `apply` revokes because their manifests are gone, or forgets because their provider is gone. `apply --allow-deletes <n>` raises it for one run. See [Apply safety](Inventory-Mode#apply-safety) |
 
 ## Providers
 
@@ -69,6 +69,18 @@ Do not point two entries at the same keys: two management keys of one OpenRouter
 
 The state stores the provider name of each key. Do not rename a provider that has keys: `plan` then shows
 "provider or kind changed". To move keys to a new name, add manifests with new key names.
+
+### Remove a provider
+
+Without the provider, orkeys has no management key and cannot revoke its keys. Revoke them first:
+
+1. Delete the manifests of the provider keys and run `apply`. `apply` revokes the keys at the provider.
+2. Remove the provider from `providers` and from the `providers` of each kind. Run `apply` again.
+
+When the provider is already gone, `plan` shows `forget` for each of its keys in the state. `forget` deletes the
+secret fields, the GitHub secrets and the state. The key stays live at the provider: `apply` sends `revoke_by_hand`
+with the key ID, and a person revokes the key. A tracked key gets `untrack`. `forget` counts against `max_deletes`.
+`rotate` skips these keys until `apply` removes them.
 
 ## Kinds
 

@@ -25,15 +25,14 @@ func (f *fakeDIServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.calls = append(f.calls, r.Method+" "+r.URL.Path+" "+strings.TrimSpace(string(body)))
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/api-tokens":
-		_, _ = io.WriteString(w, `[{"token_id":"t1","name":"alpha","created_at":1700000000,"scopes":["inference"]},{"token_id":"t2","name":"beta","created_at":1700000000}]`)
+		_, _ = io.WriteString(w, `[{"token_id":"t1","name":"alpha","created_at":1700000000,"scopes":["inference"]},`+
+			`{"token_id":"t2","name":"beta","created_at":1700000000,"disabled":true,"status_events":[{"action":"disable","at":1700000100,"by":"deepinfra","reason":"leaked"}]}]`)
 	case r.Method == http.MethodGet && r.URL.Path == "/payment/key-limits":
 		_ = json.NewEncoder(w).Encode([]map[string]any{{"token_id": "t1", "limit": f.limits["t1"], "spend": 3.5}, {"token_id": "t2", "limit": nil, "spend": nil}})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/api-tokens":
 		_, _ = io.WriteString(w, `{"token_id":"t3","name":"new","created_at":1700000000,"token":"sk-di-secret"}`)
-	case r.Method == http.MethodPost && r.URL.Path == "/payment/key-limits":
-		var in map[string]any
-		_ = json.Unmarshal(body, &in)
-		f.limits[in["token_id"].(string)] = in["limit"]
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/api-tokens/scopes":
+		w.WriteHeader(http.StatusUnauthorized)
 	case r.Method == http.MethodPatch:
 		_, _ = io.WriteString(w, `{"token_id":"t1","name":"alpha","created_at":1700000000,"scopes":["inference","models"]}`)
 	case r.Method == http.MethodDelete:
@@ -76,23 +75,34 @@ func TestDeepInfraCommands(t *testing.T) {
 		t.Fatal("want error for unknown token")
 	}
 
+	if out, err := runDI(t, srv, "get", "beta"); err != nil || !strings.Contains(out, "disabled") ||
+		!strings.Contains(out, "disable by deepinfra: leaked") {
+		t.Fatalf("get disabled token: %v %q", err, out)
+	}
+
 	f.calls = nil
-	out, err = runDI(t, srv, "create", "--name", "new", "--limit", "20", "-q")
+	out, err = runDI(t, srv, "create", "--name", "new", "-q")
 	if err != nil || strings.TrimSpace(out) != "sk-di-secret" {
 		t.Fatalf("create: %v %q", err, out)
 	}
-	if !strings.Contains(f.calls[0], `"scopes":["inference"]`) || !strings.Contains(f.calls[1], `"limit":20`) {
+	if len(f.calls) != 1 || !strings.Contains(f.calls[0], `"scopes":["inference"]`) {
 		t.Fatalf("create calls: %v", f.calls)
 	}
+	for _, bad := range []string{"unrestricted", "account_api_key"} {
+		if _, err := runDI(t, srv, "create", "--name", "x", "--scopes", bad); err == nil {
+			t.Fatalf("create with scope %s must fail", bad)
+		}
+	}
 
-	if _, err := runDI(t, srv, "update", "t1", "--limit", "none", "--scopes", "inference,models"); err != nil {
+	f.calls = nil
+	if _, err := runDI(t, srv, "update", "t1", "--scopes", "inference,models"); err != nil {
 		t.Fatal(err)
 	}
-	if f.limits["t1"] != nil {
-		t.Fatalf("limit not removed: %v", f.limits)
+	if last := f.calls[len(f.calls)-1]; !strings.HasPrefix(last, "PATCH /v1/api-tokens/id/t1") || !strings.Contains(last, `"scopes":["inference","models"]`) {
+		t.Fatalf("update calls: %v", f.calls)
 	}
-	if _, err := runDI(t, srv, "disable", "beta"); err != nil || f.limits["t2"] != 0.0 {
-		t.Fatalf("disable: %v %v", err, f.limits)
+	if out, err := runDI(t, srv, "scopes"); err != nil || !strings.Contains(out, "account_api_key (sensitive") {
+		t.Fatalf("scopes fallback: %v %q", err, out)
 	}
 	if _, err := runDI(t, srv, "delete", "alpha"); err == nil {
 		t.Fatal("delete without --yes and without a terminal must fail")
