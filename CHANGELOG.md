@@ -2,6 +2,7 @@
 
 ## v0.9.0 (2026-12-24)
 
+- (security) orkeys builds with Go 1.26.12. Go 1.26.11 has GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`: the provider clients and the exporter use it [f1e25bc](https://github.com/hatedabamboo/orkeys/commit/f1e25bc580a44bdd6df24c19490f1dd181cccfe3)
 - (change) Breaking: `validate` rejects `disabled: true` on DeepInfra keys. DeepInfra disables keys only in its
   dashboard. Delete the manifest to revoke the key [8a70c7d](https://github.com/hatedabamboo/orkeys/commit/8a70c7d0296f5ad85d468ad9d7d9a78e7dc6044d)
 - (remove) Breaking: `orkeys di disable` and the `--limit` flag of `orkeys di create` and `orkeys di update`.
